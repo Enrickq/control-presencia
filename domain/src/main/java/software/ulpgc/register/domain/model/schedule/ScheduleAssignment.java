@@ -33,6 +33,16 @@ public record ScheduleAssignment(
         }
     }
 
+    public ScheduleAssignment endingOn(LocalDate newEnd) {
+        Objects.requireNonNull(newEnd);
+        if (newEnd.isBefore(validFrom) || newEnd.isAfter(validThrough)) {
+            throw new IllegalArgumentException(
+                    "New end must fall within the current assignment"
+            );
+        }
+        return new ScheduleAssignment(employeeId, scheduleId, validFrom, newEnd);
+    }
+
     public boolean isActiveOn(LocalDate date) {
         Objects.requireNonNull(date);
 

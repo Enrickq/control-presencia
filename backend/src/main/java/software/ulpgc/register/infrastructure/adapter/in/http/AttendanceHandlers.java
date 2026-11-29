@@ -1,5 +1,6 @@
 package software.ulpgc.register.infrastructure.adapter.in.http;
 
+import io.javalin.config.RoutesConfig;
 import io.javalin.http.Context;
 import software.ulpgc.register.application.port.in.AttendanceReportQuery;
 import software.ulpgc.register.domain.model.attendance.AttendanceSummary;
@@ -14,10 +15,15 @@ import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFiel
 
 public record AttendanceHandlers(
         AttendanceReportQuery reports
-) {
+) implements RouteGroup {
 
     public AttendanceHandlers {
         Objects.requireNonNull(reports);
+    }
+
+    @Override
+    public void addTo(RoutesConfig routes) {
+        routes.get("/api/v1/attendance", this::getDaily);
     }
 
     public void getDaily(Context ctx) {

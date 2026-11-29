@@ -5,6 +5,7 @@ import software.ulpgc.register.admin.model.Forms.*;
 import software.ulpgc.register.admin.port.AdministrationGateway;
 import javax.swing.*;
 import java.awt.*;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.*;
@@ -20,6 +21,13 @@ class AdminPanelTest {
         public CompletableFuture<Void> createSchedule(Schedule value) { schedule = value; return CompletableFuture.completedFuture(null); }
         public CompletableFuture<Void> assign(Assignment value) { assignment = value; return CompletableFuture.completedFuture(null); }
         public CompletableFuture<Void> createHoliday(Holiday value) { holiday = value; return CompletableFuture.completedFuture(null); }
+        Rename rename;
+        EndAssignment end;
+        public CompletableFuture<Void> rename(Rename value) { rename = value; return CompletableFuture.completedFuture(null); }
+        public CompletableFuture<Void> endAssignment(EndAssignment value) { end = value; return CompletableFuture.completedFuture(null); }
+        public CompletableFuture<List<Change>> changes() {
+            return CompletableFuture.completedFuture(List.of(new Change("2026-11-29T10:00:00Z", "EMPLOYEE", "E", "UPDATED", "name=Nuevo")));
+        }
     }
 
     @Test void keepsTheEdtResponsiveAndPreventsASecondWriteUntilCompletion() throws Exception {
@@ -73,6 +81,35 @@ class AdminPanelTest {
             text(form, "Hasta (AAAA-MM-DD)").setText("2026-11-30");
             button(form, "Asignar horario").doClick();
             assertThat(gateway.assignment).isEqualTo(new Assignment("E","H","2026-11-23","2026-11-30"));
+        });
+    }
+
+    @Test void modificationButtonsSendTheFormAndTheHistoryTabListsTheChanges() throws Exception {
+        var gateway = new Gateway();
+        var panel = new AdminPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0] = new AdminPanel(gateway);
+            var tabs = first(panel[0], JTabbedPane.class);
+            Component employees = tabs.getComponentAt(0);
+            text(employees, "Código de empleado").setText("E");
+            text(employees, "Nombre del empleado").setText("Nuevo");
+            button(employees, "Cambiar nombre").doClick();
+            assertThat(gateway.rename).isEqualTo(new Rename("E", "Nuevo"));
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            Component assignments = first(panel[0], JTabbedPane.class).getComponentAt(2);
+            text(assignments, "Código de empleado").setText("E");
+            text(assignments, "Desde (AAAA-MM-DD)").setText("2026-11-23");
+            text(assignments, "Hasta (AAAA-MM-DD)").setText("2026-11-25");
+            button(assignments, "Acortar asignación").doClick();
+            assertThat(gateway.end).isEqualTo(new EndAssignment("E", "2026-11-23", "2026-11-25"));
+        });
+        SwingUtilities.invokeAndWait(() -> button(first(panel[0], JTabbedPane.class).getComponentAt(4), "Actualizar historial").doClick());
+        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> {
+            JList<?> history = first(panel[0], JList.class);
+            assertThat(history.getModel().getSize()).isOne();
+            assertThat(history.getModel().getElementAt(0).toString()).contains("EMPLOYEE E").contains("name=Nuevo");
         });
     }
 

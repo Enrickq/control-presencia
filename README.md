@@ -95,13 +95,15 @@ Arquitectura hexagonal en módulos Maven. Las dependencias apuntan siempre hacia
 | | `domain.model.schedule` | `Schedule` (interfaz), `ContinuousSchedule`, `SplitSchedule`, `ShiftSchedule`, `DutySchedule`, `DutyMode`, `TimeSlot`, `ScheduleAssignment`, `HolidayAwareSchedule` |
 | | `domain.model.attendance` | `AttendanceSummary`, `AttendanceStatus`, `AttendanceIncident` |
 | | `domain.model.calendar` | `Holiday` |
+| | `domain.model.audit` | `ChangeRecord`, `ChangeSubject`, `ChangeType` |
 | | `domain.rule` | `PunchSequence` (orden de fichajes), `WorkDay` (jornada trabajada), `WorkPeriod` |
-| `application` | `application.port.in` | Un puerto por operación: `RegisterPunchCommand`, `DailyAttendanceQuery`, `RegisterHolidayCommand`… |
-| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository` |
-| | `application.usecase` | `RegisterTrackingEvent`, `GetDailyAttendance`, `CalculateDailyAttendance`, `ResolveDailySchedule`, `AssignScheduleToEmployee`, `RegisterHoliday`… |
-| `backend` | `infrastructure.adapter.in.http` | `ApiServer` (rutas), `PunchHandlers`, `AdministrationHandlers`, `HolidayHandlers`, `AttendanceHandlers`, `HttpErrors`, DTO y `ScheduleMapper` |
-| | `infrastructure.adapter.out.persistence` | `FileEventStore`, `JsonlFile`, `ScheduleJsonCodec`, `File*Repository` |
-| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores |
+| `application` | `application.port.in` | Un puerto por operación: `RegisterPunchCommand`, `DailyAttendanceQuery`, `RegisterHolidayCommand`, `RenameEmployeeCommand`, `EndAssignmentCommand`, `ChangeHistoryQuery`… |
+| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository`, `ChangeLog` |
+| | `application.usecase` | `RegisterTrackingEvent`, `GetDailyAttendance`, `CalculateDailyAttendance`, `ResolveDailySchedule`, `AssignScheduleToEmployee`, `RegisterHoliday`, `RenameEmployee`, `EndAssignment`, `ListChanges`… |
+| | `application.usecase.audit` | `ChangeRecorder` y los decoradores `Audited*` que apuntan cada alta o cambio en el historial |
+| `backend` | `infrastructure.adapter.in.http` | `ApiServer`, la interfaz `RouteGroup` y un grupo de rutas por tema (`PunchHandlers`, `AdministrationHandlers`, `ModificationHandlers`, `HolidayHandlers`, `AttendanceHandlers`), `HttpErrors`, DTO y `ScheduleMapper` |
+| | `infrastructure.adapter.out.persistence` | `FileEventStore`, `JsonlFile`, `ScheduleJsonCodec`, `File*Repository`, `FileChangeLog` |
+| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores; `FileRepositories` agrupa los repositorios de fichero |
 
 Decisiones principales:
 
@@ -109,6 +111,8 @@ Decisiones principales:
 - **Núcleo confiado.** Las reglas del dominio lanzan `IllegalArgumentException` o `IllegalStateException` y `HttpErrors` las traduce a 400 y 409 en un único sitio.
 - **Inmutabilidad.** El modelo son `record`. Los fichajes se añaden y nunca se sobrescriben, así se conserva la trazabilidad.
 - **Enumerados en vez de booleanos.** `TrackingType` (`IN`/`OUT`), `DutyMode` (`ON_SITE`/`ON_CALL`), `AttendanceStatus`.
+- **Historial con Decorator.** `AuditedRenameEmployee`, `AuditedAssignSchedule`… implementan el mismo puerto de entrada que el caso de uso, lo envuelven y, si termina bien, apuntan un `ChangeRecord` en el `ChangeLog`. Los casos de uso originales y sus pruebas no cambian.
+- **Rutas por grupos.** Cada manejador implementa `RouteGroup.addTo(routes)` y `ApiServer.create` recibe la lista, así añadir rutas no alarga ningún método.
 - **Asincronía en los escritorios.** `HttpClient.sendAsync` devuelve `CompletableFuture`. El resultado vuelve a Swing con `SwingUtilities.invokeLater`, sin `join()`, y la ventana nunca se bloquea.
 
 ## 6. Modelo de datos y persistencia
@@ -117,9 +121,10 @@ Decisiones principales:
 |---|---|---|
 | `AAAAMMDD.log` | TSV, una línea por fichaje, un fichero por día UTC | `employeeId`, `placeId`, `IN`/`OUT`, instante |
 | `employees.jsonl` | JSON Lines | Empleados |
-| `schedules.jsonl` | JSON Lines | Horarios, con campo `type` para reconstruir la subclase |
+| `schedules.jsonl` | JSON Lines | Horarios, con campo `type` para saber qué tipo concreto de horario reconstruir |
 | `assignments.jsonl` | JSON Lines | Empleado, horario, `validFrom`, `validThrough` |
 | `holidays.jsonl` | JSON Lines | Fecha y nombre del festivo |
+| `changes.jsonl` | JSON Lines | Historial de cambios: instante, qué se tocó, tipo (`CREATED`/`UPDATED`) y detalle |
 
 La serialización está en tres sitios, uno por frontera:
 
@@ -127,7 +132,7 @@ La serialización está en tres sitios, uno por frontera:
 - `ScheduleJsonCodec` convierte cada tipo de horario a JSON y de vuelta.
 - En HTTP lo hacen los DTO (`ScheduleDto`, `EmployeeDto`…) junto con `ScheduleMapper`.
 
-El dominio no sabe nada de JSON. Todos los ficheros son de solo adición: un fichaje nunca se edita. Los datos sobreviven a reinicios del backend y del contenedor.
+El dominio no sabe nada de JSON. Todos los ficheros son de solo adición: un fichaje nunca se edita. Cuando se cambia un empleado o se acorta una asignación se añade una línea nueva y al leer gana la última versión (en asignaciones, la última con el mismo `validFrom`), así que la versión anterior sigue en el fichero. Los datos sobreviven a reinicios del backend y del contenedor.
 
 ## 7. Tipos de horario
 
@@ -151,6 +156,10 @@ Un turno que cruza la medianoche (`22:00-06:00`) termina al día siguiente: `Tim
 ### Asignaciones
 
 `ScheduleAssignment` une empleado, horario y periodo inclusivo. `AssignScheduleToEmployee` comprueba que existan el empleado y el horario, y rechaza con 409 un periodo que se solape con otro del mismo empleado.
+
+### Modificaciones e historial
+
+En **Administración**, la pestaña Empleados tiene **Cambiar nombre** y la de Asignaciones **Acortar asignación** (se indica el «Desde» de la asignación y el nuevo «Hasta», que debe caer dentro del periodo actual). La pestaña **Historial** muestra cada alta y cada cambio con su instante. Acortar nunca puede crear un solape, por eso es la única modificación de periodo permitida.
 
 ![Asignación de horario](docs/capturas/04-asignacion.png)
 ![Asignación solapada rechazada](docs/capturas/05-asignacion-solapada.png)
@@ -190,6 +199,9 @@ Base: `http://localhost:7070/api/v1`. Todo en JSON y todas las horas en UTC.
 | POST | `/assignments` | 201 |
 | POST | `/holidays` | 201 |
 | GET | `/holidays` | 200, ordenados por fecha |
+| PUT | `/employees/{id}` con `{"name":"..."}` | 200, empleado con el nombre nuevo |
+| PATCH | `/employees/{id}/assignments/{validFrom}` con `{"validThrough":"AAAA-MM-DD"}` | 200, asignación acortada |
+| GET | `/changes` o `/changes?subjectId=E` | 200, historial de cambios en orden |
 
 ### Ejemplos de petición
 
@@ -234,7 +246,7 @@ Todos los errores tienen la forma `{"error":"CÓDIGO","message":"..."}` y se tra
 | 400 | `BAD_REQUEST` | Datos inválidos o referencia inexistente | `Employee does not exist` |
 | 400 | `INVALID_DATE` | Fecha con formato incorrecto | |
 | 404 | `NOT_FOUND` | Recurso inexistente | |
-| 409 | `CONFLICT` | Regla de negocio incumplida | `Employee is already checked in`, `Schedule assignments overlap`, `Holiday already exists` |
+| 409 | `CONFLICT` | Regla de negocio incumplida | `Employee is already checked in`, `Schedule assignments overlap`, `Holiday already exists`, `New end must fall within the current assignment` |
 
 ## 10. Idea propia: calendario de festivos
 
@@ -265,11 +277,11 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta más de 220 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 238 pruebas con JUnit 5 y AssertJ:
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).
-- **Persistencia:** escritura y relectura con instancias nuevas de cada repositorio.
+- **Persistencia:** escritura y relectura con instancias nuevas de cada repositorio, incluida la última versión tras una modificación (`FileModificationsTest`).
 - **HTTP de extremo a extremo:** se levanta Javalin sobre un directorio temporal (`PunchIntegrationTest`, `AdministrationIntegrationTest`, `AttendanceHttpIntegrationTest`).
 - **Escritorios:** controladores con gateways falsos, y paneles Swing comprobados en el hilo de eventos (`AdminPanelTest`).
 
@@ -279,7 +291,7 @@ Comprobación manual: con Docker Compose se registró un empleado, un horario y 
 
 - No hay autenticación: el empleado escribe su código.
 - Todas las horas son UTC. No se contemplan zonas horarias por centro ni el cambio de hora.
-- Los empleados, horarios y asignaciones no se pueden modificar ni borrar, solo crear.
+- Se puede cambiar el nombre de un empleado y acortar una asignación, y todo queda en el historial. No se borran registros ni se cambian horarios ya creados: para eso se crea uno nuevo y se asigna.
 - Los ficheros no ofrecen transacciones entre repositorios ni control de concurrencia entre varios backend sobre los mismos datos.
 - Si la red falla durante un fichaje, el cliente no reenvía automáticamente. Antes de repetir hay que consultar el historial.
 - No hay rotaciones de varias semanas, permisos ni ausencias justificadas.

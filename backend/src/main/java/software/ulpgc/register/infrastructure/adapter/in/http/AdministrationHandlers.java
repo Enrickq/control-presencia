@@ -1,5 +1,6 @@
 package software.ulpgc.register.infrastructure.adapter.in.http;
 
+import io.javalin.config.RoutesConfig;
 import io.javalin.http.Context;
 import io.javalin.http.NotFoundResponse;
 import software.ulpgc.register.application.port.in.AdministrationQuery;
@@ -20,13 +21,23 @@ public record AdministrationHandlers(
         RegisterScheduleCommand registerSchedule,
         AssignScheduleCommand assignSchedule,
         AdministrationQuery query
-) {
+) implements RouteGroup {
 
     public AdministrationHandlers {
         Objects.requireNonNull(registerEmployee);
         Objects.requireNonNull(registerSchedule);
         Objects.requireNonNull(assignSchedule);
         Objects.requireNonNull(query);
+    }
+
+    @Override
+    public void addTo(RoutesConfig routes) {
+        routes.post("/api/v1/employees", this::createEmployee);
+        routes.get("/api/v1/employees/{id}", this::getEmployee);
+        routes.get("/api/v1/employees/{id}/assignments", this::getAssignments);
+        routes.post("/api/v1/schedules", this::createSchedule);
+        routes.get("/api/v1/schedules/{id}", this::getSchedule);
+        routes.post("/api/v1/assignments", this::createAssignment);
     }
 
     public void createEmployee(Context ctx) {

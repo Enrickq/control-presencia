@@ -7,7 +7,9 @@ import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public final class FileScheduleAssignmentRepository
         implements ScheduleAssignmentRepository {
@@ -47,6 +49,13 @@ public final class FileScheduleAssignmentRepository
                 ))
                 .filter(assignment ->
                         assignment.employeeId().equals(employeeId))
+                .collect(Collectors.toMap(
+                        ScheduleAssignment::validFrom,
+                        assignment -> assignment,
+                        (previous, latest) -> latest,
+                        LinkedHashMap::new
+                ))
+                .values().stream()
                 .toList();
     }
 }
