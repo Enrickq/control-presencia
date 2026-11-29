@@ -1,5 +1,6 @@
 package software.ulpgc.register.infrastructure.adapter.in.http;
 
+import io.javalin.config.RoutesConfig;
 import io.javalin.http.Context;
 import software.ulpgc.register.application.port.in.RegisterPunchCommand;
 import software.ulpgc.register.application.port.in.TrackingEventsQuery;
@@ -18,11 +19,17 @@ import java.util.Objects;
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.identifier;
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
-public record PunchHandlers(RegisterPunchCommand register, TrackingEventsQuery query) {
+public record PunchHandlers(RegisterPunchCommand register, TrackingEventsQuery query) implements RouteGroup {
 
     public PunchHandlers {
         Objects.requireNonNull(register);
         Objects.requireNonNull(query);
+    }
+
+    @Override
+    public void addTo(RoutesConfig routes) {
+        routes.post("/api/v1/punches", this::create);
+        routes.get("/api/v1/punches", this::list);
     }
 
     public void create(Context ctx) {

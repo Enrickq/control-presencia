@@ -36,6 +36,6 @@ public final class FileEmployeeRepository
                 ))
                 .filter(employee ->
                         employee.id().equals(employeeId))
-                .findFirst();
+                .reduce((previous, latest) -> latest);
     }
 }
