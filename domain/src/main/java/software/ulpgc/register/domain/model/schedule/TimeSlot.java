@@ -1,7 +1,10 @@
 package software.ulpgc.register.domain.model.schedule;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Objects;
 
 public record TimeSlot(LocalTime start, LocalTime end) {
@@ -27,5 +30,14 @@ public record TimeSlot(LocalTime start, LocalTime end) {
         return crossesMidnight()
                 ? duration + Duration.ofDays(1).toMinutes()
                 : duration;
+    }
+
+    public Instant startOn(LocalDate date) {
+        return date.atTime(start).toInstant(ZoneOffset.UTC);
+    }
+
+    public Instant endOn(LocalDate date) {
+        LocalDate endDate = crossesMidnight() ? date.plusDays(1) : date;
+        return endDate.atTime(end).toInstant(ZoneOffset.UTC);
     }
 }
