@@ -31,8 +31,10 @@ class AdministrationIntegrationTest {
         jetty.addConnector(connector);
         server.start();
         gateway = new HttpAdministrationGateway(URI.create("http://localhost"), request -> {
+            if (request.bodyPublisher().isEmpty())
+                return CompletableFuture.supplyAsync(() -> exchange(request.method(), request.uri().getRawPath(), ""));
             var subscriber = HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8);
-            request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<>() {
+            request.bodyPublisher().get().subscribe(new Flow.Subscriber<>() {
                 public void onSubscribe(Flow.Subscription sub) { subscriber.onSubscribe(sub); }
                 public void onNext(ByteBuffer bytes) { subscriber.onNext(List.of(bytes)); }
                 public void onError(Throwable error) { subscriber.onError(error); }
@@ -113,6 +115,20 @@ class AdministrationIntegrationTest {
         assertThatThrownBy(() -> gateway.assign(assignment).join()).cause().hasMessageContaining("ya tiene una asignación");
         assertThat(get("employees/E").path("name").asText()).isEqualTo("Original");
         assertThat(get("employees/E/assignments").size()).isOne();
+    }
+
+    @Test void renamingAndShorteningAnAssignmentAreRecordedInTheHistory() throws Exception {
+        gateway.createEmployee(new Employee("CAMBIO", "Nombre inicial")).join();
+        gateway.createSchedule(Schedule.continuous("H", "Horario", Slot.parse("08:00-16:00"), Set.of(DayOfWeek.MONDAY))).join();
+        gateway.assign(new Assignment("CAMBIO", "H", "2026-11-23", "2026-11-30")).join();
+        gateway.rename(new Rename("CAMBIO", "Nombre corregido")).join();
+        gateway.endAssignment(new EndAssignment("CAMBIO", "2026-11-23", "2026-11-26")).join();
+        assertThatThrownBy(() -> gateway.endAssignment(new EndAssignment("CAMBIO", "2026-11-23", "2026-12-31")).join())
+                .cause().hasMessageContaining("dentro de la asignación");
+        assertThat(get("employees/CAMBIO").path("name").asText()).isEqualTo("Nombre corregido");
+        assertThat(get("employees/CAMBIO/assignments").get(0).path("validThrough").asText()).isEqualTo("2026-11-26");
+        var history = gateway.changes().get(5, TimeUnit.SECONDS);
+        assertThat(history).extracting(Change::type).containsExactly("CREATED", "CREATED", "CREATED", "UPDATED", "UPDATED");
     }
 
     @Test void missingEmployeeIsReportedByTheServer() {

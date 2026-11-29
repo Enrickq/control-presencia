@@ -7,9 +7,11 @@ import software.ulpgc.register.admin.model.Forms.*;
 import software.ulpgc.register.admin.port.AdministrationGateway;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -52,7 +54,37 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
         return post("holidays", holiday, Map.of("date", holiday.date(), "name", holiday.name()));
     }
 
+    public CompletableFuture<Void> rename(Rename rename) {
+        return send("PUT", "employees/" + segment(rename.employeeId()), Map.of("name", rename.name()), 200,
+                Map.of("id", rename.employeeId(), "name", rename.name()));
+    }
+
+    public CompletableFuture<Void> endAssignment(EndAssignment end) {
+        return send("PATCH", "employees/" + segment(end.employeeId()) + "/assignments/" + end.validFrom(),
+                Map.of("validThrough", end.validThrough()), 200,
+                Map.of("employeeId", end.employeeId(), "validFrom", end.validFrom(), "validThrough", end.validThrough()));
+    }
+
+    public CompletableFuture<List<Change>> changes() {
+        HttpRequest request = HttpRequest.newBuilder(api.resolve("changes")).timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json").GET().build();
+        return exchange.apply(request)
+                .exceptionally(error -> { throw new IllegalStateException("No se pudo leer el historial. Comprueba la conexión.", error); })
+                .thenApply(reply -> {
+            if (reply.statusCode() != 200) throw new IllegalStateException(errorMessage(reply));
+            try {
+                return List.of(json.readValue(reply.body(), Change[].class));
+            } catch (JsonProcessingException error) {
+                throw new IllegalStateException("El servidor ha enviado un historial ilegible.", error);
+            }
+        });
+    }
+
     private CompletableFuture<Void> post(String resource, Object value, Map<String, String> expected) {
+        return send("POST", resource, value, 201, expected);
+    }
+
+    private CompletableFuture<Void> send(String method, String resource, Object value, int status, Map<String, String> expected) {
         String body;
         try {
             body = json.writeValueAsString(value);
@@ -62,15 +94,19 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
         HttpRequest request = HttpRequest.newBuilder(api.resolve(resource))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json; charset=UTF-8").header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+                .method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         return exchange.apply(request)
                 .exceptionally(error -> { throw new IllegalStateException(
-                        "Sin confirmación del servidor. Comprueba la conexión y el alta antes de repetirla.", error); })
+                        "Sin confirmación del servidor. Comprueba la conexión y los datos antes de repetir.", error); })
                 .thenAccept(reply -> {
-                    if (reply.statusCode() != 201) throw new IllegalStateException(errorMessage(reply));
+                    if (reply.statusCode() != status) throw new IllegalStateException(errorMessage(reply));
                     if (!confirms(reply.body(), expected)) throw new IllegalStateException(
-                            "La respuesta no confirma los datos enviados. Comprueba el alta antes de repetirla.");
+                            "La respuesta no confirma los datos enviados. Compruébalos antes de repetir.");
                 });
+    }
+
+    private static String segment(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private boolean confirms(String body, Map<String, String> expected) {
@@ -96,11 +132,14 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
             case "Schedule already exists" -> "Ya existe un horario con ese código.";
             case "Employee does not exist" -> "No existe el empleado indicado.";
             case "Schedule does not exist" -> "No existe el horario indicado.";
+            case "Assignment does not exist" -> "No existe una asignación que empiece en esa fecha.";
+            case "New end must fall within the current assignment" -> "La nueva fecha final debe estar dentro de la asignación actual.";
+            case "Employee name is required" -> "Escribe el nuevo nombre del empleado.";
             case "Holiday already exists" -> "Ya hay un festivo registrado en esa fecha.";
             case "Schedule assignments overlap" -> "El empleado ya tiene una asignación en ese período.";
             case "Split schedule slots must not overlap or touch" -> "Deja una pausa entre los tramos del horario partido.";
             case "Split schedule slots must be within one day" -> "Los tramos del horario partido deben terminar el mismo día.";
-            default -> reason.isBlank() ? "El servidor no ha confirmado el alta." : reason;
+            default -> reason.isBlank() ? "El servidor no ha confirmado la operación." : reason;
         };
         return message + " (HTTP " + reply.statusCode() + ")";
     }
