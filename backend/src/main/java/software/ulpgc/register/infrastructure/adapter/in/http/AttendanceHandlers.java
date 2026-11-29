@@ -10,6 +10,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
+import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
+
 public record AttendanceHandlers(
         AttendanceReportQuery reports
 ) {
@@ -44,19 +46,6 @@ public record AttendanceHandlers(
                 summary.status().name(),
                 summary.incidents()
         ));
-    }
-
-    private static String required(
-            String value,
-            String field
-    ) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    field + " is required"
-            );
-        }
-
-        return value.trim();
     }
 
     private record AttendanceResponse(

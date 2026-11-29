@@ -11,23 +11,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import software.ulpgc.register.application.usecase.AssignScheduleToEmployee;
-import software.ulpgc.register.application.usecase.ListTrackingEvents;
-import software.ulpgc.register.application.usecase.ReadAdministrationData;
 import software.ulpgc.register.application.usecase.RegisterEmployee;
-import software.ulpgc.register.application.usecase.RegisterSchedule;
-import software.ulpgc.register.application.usecase.RegisterTrackingEvent;
 import software.ulpgc.register.frontend.adapter.http.HttpPunchGateway;
 import software.ulpgc.register.frontend.model.PunchData;
 import software.ulpgc.register.frontend.model.PunchReceipt;
 import software.ulpgc.register.frontend.model.PunchType;
 import software.ulpgc.register.frontend.port.PunchException;
-import software.ulpgc.register.infrastructure.adapter.in.http.AdministrationHandlers;
-import software.ulpgc.register.infrastructure.adapter.in.http.ApiServer;
+import software.ulpgc.register.infrastructure.configuration.ServerMain;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEmployeeRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEventStore;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleAssignmentRepository;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleRepository;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -197,14 +189,7 @@ class PunchIntegrationTest {
         if (employees.findById(EMPLOYEE_ID).isEmpty()) {
             new RegisterEmployee(employees).execute(EMPLOYEE_ID, "Persona de prueba");
         }
-        var schedules = new FileScheduleRepository(dataDirectory.resolve("schedules.jsonl"));
-        var assignments = new FileScheduleAssignmentRepository(dataDirectory.resolve("assignments.jsonl"));
-        var administration = new AdministrationHandlers(
-                new RegisterEmployee(employees),
-                new RegisterSchedule(schedules),
-                new AssignScheduleToEmployee(employees, schedules, assignments),
-                new ReadAdministrationData(employees, schedules, assignments));
-        server = ApiServer.create(new RegisterTrackingEvent(events, employees), new ListTrackingEvents(events), administration)
+        server = ServerMain.createServer(dataDirectory)
                 .start("127.0.0.1", 0);
     }
 }

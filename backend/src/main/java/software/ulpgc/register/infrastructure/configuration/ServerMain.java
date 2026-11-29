@@ -15,6 +15,7 @@ import software.ulpgc.register.application.usecase.ResolveDailySchedule;
 import software.ulpgc.register.infrastructure.adapter.in.http.AdministrationHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.ApiServer;
 import software.ulpgc.register.infrastructure.adapter.in.http.AttendanceHandlers;
+import software.ulpgc.register.infrastructure.adapter.in.http.PunchHandlers;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEmployeeRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEventStore;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleAssignmentRepository;
@@ -91,12 +92,13 @@ public final class ServerMain {
                         )
                 );
 
-        return ApiServer.create(
-                new RegisterTrackingEvent(events, employees),
-                new ListTrackingEvents(events),
-                administration,
-                attendance
-        );
+        PunchHandlers punches =
+                new PunchHandlers(
+                        new RegisterTrackingEvent(events, employees),
+                        new ListTrackingEvents(events)
+                );
+
+        return ApiServer.create(punches, administration, attendance);
 
     }
 }
