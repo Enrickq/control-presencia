@@ -1,5 +1,6 @@
 package software.ulpgc.register.infrastructure.adapter.in.http;
 
+import io.javalin.config.RoutesConfig;
 import io.javalin.http.Context;
 import software.ulpgc.register.application.port.in.HolidayCalendarQuery;
 import software.ulpgc.register.application.port.in.RegisterHolidayCommand;
@@ -10,11 +11,17 @@ import java.util.Objects;
 
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
-public record HolidayHandlers(RegisterHolidayCommand register, HolidayCalendarQuery calendar) {
+public record HolidayHandlers(RegisterHolidayCommand register, HolidayCalendarQuery calendar) implements RouteGroup {
 
     public HolidayHandlers {
         Objects.requireNonNull(register);
         Objects.requireNonNull(calendar);
+    }
+
+    @Override
+    public void addTo(RoutesConfig routes) {
+        routes.post("/api/v1/holidays", this::create);
+        routes.get("/api/v1/holidays", this::list);
     }
 
     public void create(Context ctx) {

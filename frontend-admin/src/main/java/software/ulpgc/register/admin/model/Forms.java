@@ -103,4 +103,29 @@ public final class Forms {
             }
         }
     }
+
+    public record Rename(String employeeId, String name) {
+        public Rename {
+            employeeId = required(employeeId, "código de empleado");
+            name = required(name, "nombre del empleado");
+        }
+    }
+
+    public record EndAssignment(String employeeId, String validFrom, String validThrough) {
+        public EndAssignment {
+            employeeId = required(employeeId, "código de empleado");
+            try {
+                validFrom = LocalDate.parse(required(validFrom, "desde")).toString();
+                validThrough = LocalDate.parse(required(validThrough, "hasta")).toString();
+            } catch (DateTimeParseException error) {
+                throw new IllegalArgumentException("Introduce fechas válidas con el formato AAAA-MM-DD.", error);
+            }
+        }
+    }
+
+    public record Change(String at, String subject, String subjectId, String type, String detail) {
+        public String describe() {
+            return at + " · " + subject + " " + subjectId + " · " + type + " · " + detail;
+        }
+    }
 }

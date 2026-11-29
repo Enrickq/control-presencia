@@ -1,11 +1,11 @@
-
 package software.ulpgc.register.infrastructure.configuration;
 
 import io.javalin.Javalin;
-
 import software.ulpgc.register.application.usecase.AssignScheduleToEmployee;
 import software.ulpgc.register.application.usecase.CalculateDailyAttendance;
+import software.ulpgc.register.application.usecase.EndAssignment;
 import software.ulpgc.register.application.usecase.GetDailyAttendance;
+import software.ulpgc.register.application.usecase.ListChanges;
 import software.ulpgc.register.application.usecase.ListHolidays;
 import software.ulpgc.register.application.usecase.ListTrackingEvents;
 import software.ulpgc.register.application.usecase.ReadAdministrationData;
@@ -13,20 +13,25 @@ import software.ulpgc.register.application.usecase.RegisterEmployee;
 import software.ulpgc.register.application.usecase.RegisterHoliday;
 import software.ulpgc.register.application.usecase.RegisterSchedule;
 import software.ulpgc.register.application.usecase.RegisterTrackingEvent;
+import software.ulpgc.register.application.usecase.RenameEmployee;
 import software.ulpgc.register.application.usecase.ResolveDailySchedule;
+import software.ulpgc.register.application.usecase.audit.AuditedAssignSchedule;
+import software.ulpgc.register.application.usecase.audit.AuditedEndAssignment;
+import software.ulpgc.register.application.usecase.audit.AuditedRegisterEmployee;
+import software.ulpgc.register.application.usecase.audit.AuditedRegisterHoliday;
+import software.ulpgc.register.application.usecase.audit.AuditedRegisterSchedule;
+import software.ulpgc.register.application.usecase.audit.AuditedRenameEmployee;
+import software.ulpgc.register.application.usecase.audit.ChangeRecorder;
 import software.ulpgc.register.infrastructure.adapter.in.http.AdministrationHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.ApiServer;
 import software.ulpgc.register.infrastructure.adapter.in.http.AttendanceHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.HolidayHandlers;
+import software.ulpgc.register.infrastructure.adapter.in.http.ModificationHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.PunchHandlers;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEmployeeRepository;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEventStore;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileHolidayRepository;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleAssignmentRepository;
-import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleRepository;
-
 
 import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
 
 public final class ServerMain {
 
@@ -34,87 +39,58 @@ public final class ServerMain {
     }
 
     public static void main(String[] args) {
-        int port = Integer.parseInt(
-                System.getenv().getOrDefault(
-                        "PORT", "7070"
-                )
-        );
-
-        Path dataDirectory = Path.of(
-                System.getenv().getOrDefault(
-                        "DATA_DIR", "data/events"
-                )
-        );
-
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "7070"));
+        Path dataDirectory = Path.of(System.getenv().getOrDefault("DATA_DIR", "data/events"));
         createServer(dataDirectory).start("0.0.0.0", port);
     }
 
     public static Javalin createServer(Path dataDirectory) {
-        FileEventStore events =
-                new FileEventStore(dataDirectory.toFile());
+        FileRepositories data = FileRepositories.in(dataDirectory);
+        ChangeRecorder recorder = new ChangeRecorder(data.changes(), Clock.systemUTC());
+        return ApiServer.create(List.of(
+                punches(data),
+                administration(data, recorder),
+                modifications(data, recorder),
+                holidays(data, recorder),
+                attendance(data)));
+    }
 
-        FileEmployeeRepository employees =
-                new FileEmployeeRepository(
-                        dataDirectory.resolve("employees.jsonl")
-                );
+    private static PunchHandlers punches(FileRepositories data) {
+        return new PunchHandlers(
+                new RegisterTrackingEvent(data.events(), data.employees()),
+                new ListTrackingEvents(data.events()));
+    }
 
-        FileScheduleRepository schedules =
-                new FileScheduleRepository(
-                        dataDirectory.resolve("schedules.jsonl")
-                );
+    private static AdministrationHandlers administration(FileRepositories data, ChangeRecorder recorder) {
+        return new AdministrationHandlers(
+                new AuditedRegisterEmployee(new RegisterEmployee(data.employees()), recorder),
+                new AuditedRegisterSchedule(new RegisterSchedule(data.schedules()), recorder),
+                new AuditedAssignSchedule(
+                        new AssignScheduleToEmployee(data.employees(), data.schedules(), data.assignments()), recorder),
+                query(data));
+    }
 
-        FileScheduleAssignmentRepository assignments =
-                new FileScheduleAssignmentRepository(
-                        dataDirectory.resolve("assignments.jsonl")
-                );
+    private static ModificationHandlers modifications(FileRepositories data, ChangeRecorder recorder) {
+        return new ModificationHandlers(
+                new AuditedRenameEmployee(new RenameEmployee(data.employees()), query(data), recorder),
+                new AuditedEndAssignment(new EndAssignment(data.assignments()), query(data), recorder),
+                new ListChanges(data.changes()));
+    }
 
-        FileHolidayRepository holidays =
-                new FileHolidayRepository(
-                        dataDirectory.resolve("holidays.jsonl")
-                );
+    private static HolidayHandlers holidays(FileRepositories data, ChangeRecorder recorder) {
+        return new HolidayHandlers(
+                new AuditedRegisterHoliday(new RegisterHoliday(data.holidays()), recorder),
+                new ListHolidays(data.holidays()));
+    }
 
-        AdministrationHandlers administration =
-                new AdministrationHandlers(
-                        new RegisterEmployee(employees),
-                        new RegisterSchedule(schedules),
-                        new AssignScheduleToEmployee(
-                                employees,
-                                schedules,
-                                assignments
-                        ),
-                        new ReadAdministrationData(
-                                employees,
-                                schedules,
-                                assignments
-                        )
-                );
+    private static AttendanceHandlers attendance(FileRepositories data) {
+        return new AttendanceHandlers(new GetDailyAttendance(
+                data.employees(),
+                new ResolveDailySchedule(data.assignments(), data.schedules(), data.holidays()),
+                new CalculateDailyAttendance(data.events())));
+    }
 
-        AttendanceHandlers attendance =
-                new AttendanceHandlers(
-                        new GetDailyAttendance(
-                                employees,
-                                new ResolveDailySchedule(
-                                        assignments,
-                                        schedules,
-                                        holidays
-                                ),
-                                new CalculateDailyAttendance(events)
-                        )
-                );
-
-        PunchHandlers punches =
-                new PunchHandlers(
-                        new RegisterTrackingEvent(events, employees),
-                        new ListTrackingEvents(events)
-                );
-
-        HolidayHandlers calendar =
-                new HolidayHandlers(
-                        new RegisterHoliday(holidays),
-                        new ListHolidays(holidays)
-                );
-
-        return ApiServer.create(punches, administration, calendar, attendance);
-
+    private static ReadAdministrationData query(FileRepositories data) {
+        return new ReadAdministrationData(data.employees(), data.schedules(), data.assignments());
     }
 }
