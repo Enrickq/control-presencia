@@ -37,7 +37,6 @@ public final class QueryController {
         this.ui = ui;
     }
 
-    /** La vista llama a este método desde su hilo de eventos. */
     public void search(String employee, String date) {
         search(employee, date, "");
     }

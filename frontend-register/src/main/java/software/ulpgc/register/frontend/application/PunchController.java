@@ -11,7 +11,6 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Submit is invoked on the UI thread; remote completion is presented through the UI executor. */
 public final class PunchController {
     public interface View {
         void setBusy(boolean busy);

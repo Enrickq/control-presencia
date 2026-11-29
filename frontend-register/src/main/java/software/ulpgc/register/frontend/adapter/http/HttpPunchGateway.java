@@ -24,7 +24,6 @@ import java.util.concurrent.CompletableFuture;
 
 import static software.ulpgc.register.frontend.port.PunchException.Kind.*;
 
-/** Adaptador remoto: el servidor decide la secuencia y la fecha del fichaje. */
 public final class HttpPunchGateway implements PunchGateway, AutoCloseable {
     private static final String UNCERTAIN =
             "No se puede confirmar el fichaje. Consulta los registros antes de repetirlo.";
