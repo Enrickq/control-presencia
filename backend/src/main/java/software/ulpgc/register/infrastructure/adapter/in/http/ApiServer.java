@@ -9,7 +9,8 @@ public final class ApiServer {
     private ApiServer() {
     }
 
-    public static Javalin create(PunchHandlers punches, AdministrationHandlers administration, AttendanceHandlers attendance) {
+    public static Javalin create(PunchHandlers punches, AdministrationHandlers administration,
+                                 HolidayHandlers holidays, AttendanceHandlers attendance) {
         return Javalin.create(config -> {
             var routes = config.routes;
             routes.get("/api/v1/health", ctx -> ctx.json(Map.of("status", "UP")));
@@ -22,6 +23,8 @@ public final class ApiServer {
             routes.post("/api/v1/schedules", administration::createSchedule);
             routes.get("/api/v1/schedules/{id}", administration::getSchedule);
             routes.post("/api/v1/assignments", administration::createAssignment);
+            routes.post("/api/v1/holidays", holidays::create);
+            routes.get("/api/v1/holidays", holidays::list);
             HttpErrors.register(routes);
         });
     }

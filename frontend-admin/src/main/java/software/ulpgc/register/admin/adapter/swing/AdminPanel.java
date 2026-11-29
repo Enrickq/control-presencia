@@ -54,6 +54,16 @@ public final class AdminPanel extends JPanel {
                     + " del " + value.validFrom() + " al " + value.validThrough() + ".");
         });
 
+        JTextField holidayDate = new JTextField(LocalDate.now(ZoneOffset.UTC).toString());
+        JTextField holidayName = new JTextField(24);
+        Fields holiday = new Fields();
+        holiday.row("Fecha (AAAA-MM-DD)", holidayDate);
+        holiday.row("Nombre del festivo", holidayName);
+        addTab("Festivos", holiday, "Registrar festivo", () -> {
+            Holiday value = new Holiday(holidayDate.getText(), holidayName.getText());
+            return gateway.createHoliday(value).thenApply(done -> "Festivo registrado: " + value.date() + " (" + value.name() + ").");
+        });
+
         status.setEditable(false);
         status.setLineWrap(true);
         status.setWrapStyleWord(true);

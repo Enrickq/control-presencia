@@ -91,6 +91,18 @@ class AdministrationIntegrationTest {
         assertThat(get("attendance?employeeId=MED-2&date=2026-11-25").path("expectedMinutes").asInt()).isZero();
     }
 
+    @Test void aHolidayCancelsTheExpectedWorkOfThatDay() throws Exception {
+        gateway.createEmployee(new Employee("FEST", "Persona ficticia")).join();
+        gateway.createSchedule(Schedule.continuous("OF", "Oficina", Slot.parse("08:00-16:00"), Set.of(DayOfWeek.TUESDAY))).join();
+        gateway.assign(new Assignment("FEST", "OF", "2026-12-01", "2026-12-31")).join();
+        gateway.createHoliday(new Holiday("2026-12-08", "Inmaculada Concepción")).join();
+        assertThatThrownBy(() -> gateway.createHoliday(new Holiday("2026-12-08", "Repetido")).join())
+                .cause().hasMessageContaining("Ya hay un festivo");
+        assertThat(get("holidays").get(0).path("name").asText()).isEqualTo("Inmaculada Concepción");
+        assertThat(get("attendance?employeeId=FEST&date=2026-12-08").path("status").asText()).isEqualTo("OFF");
+        assertThat(get("attendance?employeeId=FEST&date=2026-12-15").path("status").asText()).isEqualTo("ABSENT");
+    }
+
     @Test void duplicateAndOverlappingWritesReportConflictsWithoutReplacingData() throws Exception {
         gateway.createEmployee(new Employee("E", "Original")).join();
         assertThatThrownBy(() -> gateway.createEmployee(new Employee("E", "Otro")).join())

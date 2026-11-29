@@ -48,6 +48,10 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
                 "scheduleId", assignment.scheduleId(), "validFrom", assignment.validFrom(), "validThrough", assignment.validThrough()));
     }
 
+    public CompletableFuture<Void> createHoliday(Holiday holiday) {
+        return post("holidays", holiday, Map.of("date", holiday.date(), "name", holiday.name()));
+    }
+
     private CompletableFuture<Void> post(String resource, Object value, Map<String, String> expected) {
         String body;
         try {
@@ -85,13 +89,14 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
             var body = json.readTree(reply.body());
             if (body != null) reason = body.path("message").asText("");
         } catch (JsonProcessingException ignored) {
-            // Los intermediarios también pueden devolver errores sin JSON.
+            reason = "";
         }
         String message = switch (reason) {
             case "Employee already exists" -> "Ya existe un empleado con ese código.";
             case "Schedule already exists" -> "Ya existe un horario con ese código.";
             case "Employee does not exist" -> "No existe el empleado indicado.";
             case "Schedule does not exist" -> "No existe el horario indicado.";
+            case "Holiday already exists" -> "Ya hay un festivo registrado en esa fecha.";
             case "Schedule assignments overlap" -> "El empleado ya tiene una asignación en ese período.";
             case "Split schedule slots must not overlap or touch" -> "Deja una pausa entre los tramos del horario partido.";
             case "Split schedule slots must be within one day" -> "Los tramos del horario partido deben terminar el mismo día.";

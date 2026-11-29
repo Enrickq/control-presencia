@@ -77,6 +77,17 @@ public final class Forms {
         }
     }
 
+    public record Holiday(String date, String name) {
+        public Holiday {
+            name = required(name, "nombre del festivo");
+            try {
+                date = LocalDate.parse(required(date, "fecha")).toString();
+            } catch (DateTimeParseException error) {
+                throw new IllegalArgumentException("Introduce la fecha del festivo con el formato AAAA-MM-DD.", error);
+            }
+        }
+    }
+
     public record Assignment(String employeeId, String scheduleId, String validFrom, String validThrough) {
         public Assignment {
             employeeId = required(employeeId, "código de empleado");

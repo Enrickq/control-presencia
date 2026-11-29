@@ -14,10 +14,12 @@ class AdminPanelTest {
         int employees;
         Schedule schedule;
         Assignment assignment;
+        Holiday holiday;
         final CompletableFuture<Void> pending = new CompletableFuture<>();
         public CompletableFuture<Void> createEmployee(Employee value) { employees++; return pending; }
         public CompletableFuture<Void> createSchedule(Schedule value) { schedule = value; return CompletableFuture.completedFuture(null); }
         public CompletableFuture<Void> assign(Assignment value) { assignment = value; return CompletableFuture.completedFuture(null); }
+        public CompletableFuture<Void> createHoliday(Holiday value) { holiday = value; return CompletableFuture.completedFuture(null); }
     }
 
     @Test void keepsTheEdtResponsiveAndPreventsASecondWriteUntilCompletion() throws Exception {

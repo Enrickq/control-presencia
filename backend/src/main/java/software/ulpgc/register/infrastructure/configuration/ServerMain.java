@@ -6,18 +6,22 @@ import io.javalin.Javalin;
 import software.ulpgc.register.application.usecase.AssignScheduleToEmployee;
 import software.ulpgc.register.application.usecase.CalculateDailyAttendance;
 import software.ulpgc.register.application.usecase.GetDailyAttendance;
+import software.ulpgc.register.application.usecase.ListHolidays;
 import software.ulpgc.register.application.usecase.ListTrackingEvents;
 import software.ulpgc.register.application.usecase.ReadAdministrationData;
 import software.ulpgc.register.application.usecase.RegisterEmployee;
+import software.ulpgc.register.application.usecase.RegisterHoliday;
 import software.ulpgc.register.application.usecase.RegisterSchedule;
 import software.ulpgc.register.application.usecase.RegisterTrackingEvent;
 import software.ulpgc.register.application.usecase.ResolveDailySchedule;
 import software.ulpgc.register.infrastructure.adapter.in.http.AdministrationHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.ApiServer;
 import software.ulpgc.register.infrastructure.adapter.in.http.AttendanceHandlers;
+import software.ulpgc.register.infrastructure.adapter.in.http.HolidayHandlers;
 import software.ulpgc.register.infrastructure.adapter.in.http.PunchHandlers;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEmployeeRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEventStore;
+import software.ulpgc.register.infrastructure.adapter.out.persistence.FileHolidayRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleAssignmentRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileScheduleRepository;
 
@@ -64,6 +68,11 @@ public final class ServerMain {
                         dataDirectory.resolve("assignments.jsonl")
                 );
 
+        FileHolidayRepository holidays =
+                new FileHolidayRepository(
+                        dataDirectory.resolve("holidays.jsonl")
+                );
+
         AdministrationHandlers administration =
                 new AdministrationHandlers(
                         new RegisterEmployee(employees),
@@ -86,7 +95,8 @@ public final class ServerMain {
                                 employees,
                                 new ResolveDailySchedule(
                                         assignments,
-                                        schedules
+                                        schedules,
+                                        holidays
                                 ),
                                 new CalculateDailyAttendance(events)
                         )
@@ -98,7 +108,13 @@ public final class ServerMain {
                         new ListTrackingEvents(events)
                 );
 
-        return ApiServer.create(punches, administration, attendance);
+        HolidayHandlers calendar =
+                new HolidayHandlers(
+                        new RegisterHoliday(holidays),
+                        new ListHolidays(holidays)
+                );
+
+        return ApiServer.create(punches, administration, calendar, attendance);
 
     }
 }

@@ -3,6 +3,7 @@ package software.ulpgc.register.application.usecase;
 import org.junit.jupiter.api.Test;
 import software.ulpgc.register.application.port.out.EmployeeRepository;
 import software.ulpgc.register.application.port.out.EventStore;
+import software.ulpgc.register.application.port.out.HolidayRepository;
 import software.ulpgc.register.application.port.out.ScheduleAssignmentRepository;
 import software.ulpgc.register.application.port.out.ScheduleRepository;
 import software.ulpgc.register.domain.model.Employee;
@@ -11,6 +12,7 @@ import software.ulpgc.register.domain.model.TrackingEvent;
 import software.ulpgc.register.domain.model.TrackingType;
 import software.ulpgc.register.domain.model.attendance.AttendanceStatus;
 import software.ulpgc.register.domain.model.attendance.AttendanceSummary;
+import software.ulpgc.register.domain.model.calendar.Holiday;
 import software.ulpgc.register.domain.model.schedule.ContinuousSchedule;
 import software.ulpgc.register.domain.model.schedule.Schedule;
 import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
@@ -53,6 +55,38 @@ class GetDailyAttendanceTest {
 
     private final List<StoredTrackingEvent> events =
             new ArrayList<>();
+
+    private final List<Holiday> holidays =
+            new ArrayList<>();
+
+    @Test
+    void shouldExpectNoWorkOnAHoliday() {
+        registerEmployeeAndSchedule();
+        assign(FRIDAY, FRIDAY);
+        holidays.add(new Holiday(FRIDAY, "Festivo local"));
+
+        AttendanceSummary result =
+                report().execute(EMPLOYEE_ID, FRIDAY);
+
+        assertThat(result.expectedMinutes()).isZero();
+        assertThat(result.status()).isEqualTo(AttendanceStatus.OFF);
+        assertThat(result.incidents()).isEmpty();
+    }
+
+    @Test
+    void shouldFlagWorkOnAHolidayAsUnscheduled() {
+        registerEmployeeAndSchedule();
+        assign(FRIDAY, FRIDAY);
+        holidays.add(new Holiday(FRIDAY, "Festivo local"));
+        events.add(event("2026-11-20T09:00:00Z", TrackingType.In));
+        events.add(event("2026-11-20T13:00:00Z", TrackingType.Out));
+
+        AttendanceSummary result =
+                report().execute(EMPLOYEE_ID, FRIDAY);
+
+        assertThat(result.workedMinutes()).isEqualTo(240);
+        assertThat(result.status()).isEqualTo(AttendanceStatus.UNSCHEDULED);
+    }
 
     @Test
     void shouldCalculateAttendanceUsingActiveAssignment() {
@@ -250,6 +284,18 @@ class GetDailyAttendanceTest {
                     }
                 };
 
+        HolidayRepository holidayRepository = new HolidayRepository() {
+            @Override
+            public void save(Holiday holiday) {
+                holidays.add(holiday);
+            }
+
+            @Override
+            public List<Holiday> findAll() {
+                return List.copyOf(holidays);
+            }
+        };
+
         EventStore eventStore = new EventStore() {
             @Override
             public void register(TrackingEvent event) {
@@ -273,7 +319,8 @@ class GetDailyAttendanceTest {
                 employeeRepository,
                 new ResolveDailySchedule(
                         assignmentRepository,
-                        scheduleRepository
+                        scheduleRepository,
+                        holidayRepository
                 ),
                 new CalculateDailyAttendance(eventStore)
         );
