@@ -78,6 +78,19 @@ class AdministrationIntegrationTest {
         assertThat(get("schedules/T").path("weeklySlots").path("FRIDAY").path("end").asText()).isEqualTo("06:00");
     }
 
+    @Test void dutySchedulesKeepTheirModeAndOnlyOnSiteDutyExpectsPresence() throws Exception {
+        var nights = Map.of(DayOfWeek.WEDNESDAY, Slot.parse("20:00-08:00"));
+        gateway.createSchedule(Schedule.onSiteDuty("GP", "Guardia presencial", nights)).join();
+        gateway.createSchedule(Schedule.onCallDuty("GL", "Guardia localizada", nights)).join();
+        gateway.createEmployee(new Employee("MED-1", "Médico ficticio")).join();
+        gateway.createEmployee(new Employee("MED-2", "Médica ficticia")).join();
+        gateway.assign(new Assignment("MED-1", "GP", "2026-11-23", "2026-11-29")).join();
+        gateway.assign(new Assignment("MED-2", "GL", "2026-11-23", "2026-11-29")).join();
+        assertThat(get("schedules/GL").path("mode").asText()).isEqualTo("ON_CALL");
+        assertThat(get("attendance?employeeId=MED-1&date=2026-11-25").path("expectedMinutes").asInt()).isEqualTo(720);
+        assertThat(get("attendance?employeeId=MED-2&date=2026-11-25").path("expectedMinutes").asInt()).isZero();
+    }
+
     @Test void duplicateAndOverlappingWritesReportConflictsWithoutReplacingData() throws Exception {
         gateway.createEmployee(new Employee("E", "Original")).join();
         assertThatThrownBy(() -> gateway.createEmployee(new Employee("E", "Otro")).join())

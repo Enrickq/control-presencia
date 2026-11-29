@@ -39,7 +39,7 @@ public final class Forms {
     }
 
     public record Schedule(String type, String id, String name, Slot slot, List<Slot> slots,
-                           Set<DayOfWeek> workingDays, Map<DayOfWeek, Slot> weeklySlots) {
+                           Set<DayOfWeek> workingDays, Map<DayOfWeek, Slot> weeklySlots, String mode) {
         public Schedule {
             id = required(id, "código de horario");
             name = required(name, "nombre del horario");
@@ -51,17 +51,29 @@ public final class Forms {
         }
 
         public static Schedule continuous(String id, String name, Slot slot, Set<DayOfWeek> days) {
-            return new Schedule("CONTINUOUS", id, name, slot, null, days(days), null);
+            return new Schedule("CONTINUOUS", id, name, slot, null, days(days), null, null);
         }
 
         public static Schedule split(String id, String name, List<Slot> slots, Set<DayOfWeek> days) {
             if (slots.size() < 2) throw new IllegalArgumentException("Introduce al menos dos tramos separados por comas.");
-            return new Schedule("SPLIT", id, name, null, List.copyOf(slots), days(days), null);
+            return new Schedule("SPLIT", id, name, null, List.copyOf(slots), days(days), null, null);
         }
 
         public static Schedule shift(String id, String name, Map<DayOfWeek, Slot> slots) {
+            return new Schedule("SHIFT", id, name, null, null, null, weekly(slots), null);
+        }
+
+        public static Schedule onSiteDuty(String id, String name, Map<DayOfWeek, Slot> slots) {
+            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_SITE");
+        }
+
+        public static Schedule onCallDuty(String id, String name, Map<DayOfWeek, Slot> slots) {
+            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_CALL");
+        }
+
+        private static Map<DayOfWeek, Slot> weekly(Map<DayOfWeek, Slot> slots) {
             if (slots.isEmpty()) throw new IllegalArgumentException("Introduce el turno de al menos un día.");
-            return new Schedule("SHIFT", id, name, null, null, null, Map.copyOf(slots));
+            return Map.copyOf(slots);
         }
     }
 

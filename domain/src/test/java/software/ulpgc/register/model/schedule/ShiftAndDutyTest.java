@@ -106,45 +106,43 @@ class ShiftAndDutyTest {
     }
 
     @Test
-    void shouldModelOnSiteDuty() {
-        Duty duty = new Duty(
-                "EMP-003",
-                WEDNESDAY,
-                dutySlot(),
-                DutyMode.ON_SITE
-        );
+    void shouldExpectPresenceDuringOnSiteDuty() {
+        DutySchedule duty = duty(DutyMode.ON_SITE);
 
-        assertThat(duty.expectedPresenceMinutes())
-                .isEqualTo(720);
-
-        assertThat(duty.endDay())
-                .isEqualTo(WEDNESDAY.plusDays(1));
+        assertThat(duty.expectedMinutesOn(WEDNESDAY)).isEqualTo(720);
+        assertThat(duty.slotsOn(WEDNESDAY)).containsExactly(dutySlot());
     }
 
     @Test
     void shouldNotCountOnCallAvailabilityAsPresence() {
-        Duty duty = new Duty(
-                "EMP-003",
-                WEDNESDAY,
-                dutySlot(),
-                DutyMode.ON_CALL
-        );
+        DutySchedule duty = duty(DutyMode.ON_CALL);
 
-        assertThat(duty.slot().minutes())
-                .isEqualTo(720);
-
-        assertThat(duty.expectedPresenceMinutes())
-                .isZero();
+        assertThat(duty.availabilityOn(WEDNESDAY)).containsExactly(dutySlot());
+        assertThat(duty.expectedMinutesOn(WEDNESDAY)).isZero();
     }
 
     @Test
-    void shouldRejectDutyWithoutEmployee() {
-        assertThatThrownBy(() -> new Duty(
-                "",
-                WEDNESDAY,
-                dutySlot(),
-                DutyMode.ON_SITE
-        )).isInstanceOf(IllegalArgumentException.class);
+    void shouldHaveNoDutyOnUnassignedDays() {
+        assertThat(duty(DutyMode.ON_SITE).slotsOn(WEDNESDAY.plusDays(1))).isEmpty();
+    }
+
+    @Test
+    void shouldRejectDutyWithoutMode() {
+        assertThatThrownBy(() -> new DutySchedule(
+                "GUARD-001",
+                "Guardia",
+                Map.of(WEDNESDAY.getDayOfWeek(), dutySlot()),
+                null
+        )).isInstanceOf(NullPointerException.class);
+    }
+
+    private DutySchedule duty(DutyMode mode) {
+        return new DutySchedule(
+                "GUARD-001",
+                "Guardia de urgencias",
+                Map.of(WEDNESDAY.getDayOfWeek(), dutySlot()),
+                mode
+        );
     }
 
     private Schedule hospitalSchedule() {

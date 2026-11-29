@@ -10,7 +10,8 @@ public record ScheduleDto(
         SlotDto slot,
         List<SlotDto> slots,
         List<String> workingDays,
-        Map<String, SlotDto> weeklySlots
+        Map<String, SlotDto> weeklySlots,
+        String mode
 ) {
 
     public record SlotDto(String start, String end) {

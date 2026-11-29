@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import software.ulpgc.register.domain.model.schedule.ContinuousSchedule;
+import software.ulpgc.register.domain.model.schedule.DutyMode;
+import software.ulpgc.register.domain.model.schedule.DutySchedule;
 import software.ulpgc.register.domain.model.schedule.Schedule;
 import software.ulpgc.register.domain.model.schedule.ShiftSchedule;
 import software.ulpgc.register.domain.model.schedule.SplitSchedule;
@@ -63,6 +65,11 @@ public final class ScheduleJsonCodec {
 
             json.set("weeklySlots", weeklySlots);
 
+        } else if (schedule instanceof DutySchedule duty) {
+            json.put("type", "DUTY");
+            json.put("mode", duty.mode().name());
+            json.set("weeklySlots", encodeWeeklySlots(duty.weeklySlots()));
+
         } else {
             throw new IllegalArgumentException(
                     "Unsupported schedule type"
@@ -97,10 +104,23 @@ public final class ScheduleJsonCodec {
                     decodeWeeklySlots(json.path("weeklySlots"))
             );
 
+            case "DUTY" -> new DutySchedule(
+                    id,
+                    name,
+                    decodeWeeklySlots(json.path("weeklySlots")),
+                    DutyMode.valueOf(json.path("mode").asText())
+            );
+
             default -> throw new IllegalArgumentException(
                     "Unsupported schedule type in storage"
             );
         };
+    }
+
+    private ObjectNode encodeWeeklySlots(Map<DayOfWeek, TimeSlot> slots) {
+        ObjectNode json = mapper.createObjectNode();
+        slots.forEach((day, slot) -> json.set(day.name(), encodeSlot(slot)));
+        return json;
     }
 
     private ObjectNode encodeSlot(TimeSlot slot) {
