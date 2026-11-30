@@ -32,6 +32,11 @@ public record WorkDay(List<WorkPeriod> periods, boolean incomplete) {
         return slots.stream().mapToLong(slot -> lateMinutes(date, slot)).sum();
     }
 
+    public long earlyMinutes(LocalDate date, List<TimeSlot> slots) {
+        if (incomplete) return 0;
+        return slots.stream().mapToLong(slot -> earlyMinutes(date, slot)).sum();
+    }
+
     public AttendanceStatus statusFor(long expectedMinutes) {
         if (incomplete) return AttendanceStatus.INCOMPLETE;
         if (expectedMinutes == 0) return periods.isEmpty() ? AttendanceStatus.OFF : AttendanceStatus.UNSCHEDULED;
@@ -45,6 +50,17 @@ public record WorkDay(List<WorkPeriod> periods, boolean incomplete) {
                 .map(period -> later(period.start(), scheduledStart))
                 .min(Comparator.naturalOrder())
                 .map(arrival -> Duration.between(scheduledStart, arrival).toMinutes())
+                .orElse(0L);
+    }
+
+    private long earlyMinutes(LocalDate date, TimeSlot slot) {
+        Instant scheduledEnd = slot.endOn(date);
+        return periods.stream()
+                .filter(period -> period.overlaps(slot.startOn(date), scheduledEnd))
+                .map(WorkPeriod::end)
+                .max(Comparator.naturalOrder())
+                .filter(departure -> departure.isBefore(scheduledEnd))
+                .map(departure -> Duration.between(departure, scheduledEnd).toMinutes())
                 .orElse(0L);
     }
 

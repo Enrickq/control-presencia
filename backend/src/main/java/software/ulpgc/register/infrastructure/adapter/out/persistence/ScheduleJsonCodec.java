@@ -8,12 +8,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import software.ulpgc.register.domain.model.schedule.ContinuousSchedule;
 import software.ulpgc.register.domain.model.schedule.DutyMode;
 import software.ulpgc.register.domain.model.schedule.DutySchedule;
+import software.ulpgc.register.domain.model.schedule.RotatingSchedule;
 import software.ulpgc.register.domain.model.schedule.Schedule;
 import software.ulpgc.register.domain.model.schedule.ShiftSchedule;
 import software.ulpgc.register.domain.model.schedule.SplitSchedule;
 import software.ulpgc.register.domain.model.schedule.TimeSlot;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -44,6 +46,12 @@ public final class ScheduleJsonCodec {
                 json.put("type", "SHIFT");
                 json.set("weeklySlots", encodeWeeklySlots(shift.weeklySlots()));
             }
+            case RotatingSchedule rotating -> {
+                json.put("type", "ROTATING");
+                json.put("cycleStart", rotating.cycleStart().toString());
+                ArrayNode weeks = json.putArray("weeks");
+                rotating.weeks().forEach(week -> weeks.add(encodeWeeklySlots(week)));
+            }
             case DutySchedule duty -> {
                 json.put("type", "DUTY");
                 json.put("mode", duty.mode().name());
@@ -63,6 +71,8 @@ public final class ScheduleJsonCodec {
             case "SHIFT" -> new ShiftSchedule(id, name, decodeWeeklySlots(json.path("weeklySlots")));
             case "DUTY" -> new DutySchedule(id, name, decodeWeeklySlots(json.path("weeklySlots")),
                     DutyMode.valueOf(json.path("mode").asText()));
+            case "ROTATING" -> new RotatingSchedule(id, name, LocalDate.parse(json.path("cycleStart").asText()),
+                    StreamSupport.stream(json.path("weeks").spliterator(), false).map(this::decodeWeeklySlots).toList());
             default -> throw new IllegalArgumentException("Unsupported schedule type in storage");
         };
     }

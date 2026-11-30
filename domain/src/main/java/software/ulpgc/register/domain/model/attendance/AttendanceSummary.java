@@ -11,6 +11,7 @@ public record AttendanceSummary(
         long expectedMinutes,
         long workedMinutes,
         long lateMinutes,
+        long earlyMinutes,
         AttendanceStatus status
 ) {
 
@@ -26,7 +27,8 @@ public record AttendanceSummary(
 
         if (expectedMinutes < 0
                 || workedMinutes < 0
-                || lateMinutes < 0) {
+                || lateMinutes < 0
+                || earlyMinutes < 0) {
             throw new IllegalArgumentException(
                     "Attendance minutes cannot be negative"
             );
@@ -42,6 +44,7 @@ public record AttendanceSummary(
             case PRESENT, OFF -> { }
         }
         if (lateMinutes > 0) incidents.add(AttendanceIncident.LATE_ARRIVAL);
+        if (earlyMinutes > 0) incidents.add(AttendanceIncident.EARLY_DEPARTURE);
         return List.copyOf(incidents);
     }
 

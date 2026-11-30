@@ -3,6 +3,7 @@ package software.ulpgc.register.infrastructure.adapter.in.http;
 import software.ulpgc.register.domain.model.schedule.ContinuousSchedule;
 import software.ulpgc.register.domain.model.schedule.DutyMode;
 import software.ulpgc.register.domain.model.schedule.DutySchedule;
+import software.ulpgc.register.domain.model.schedule.RotatingSchedule;
 import software.ulpgc.register.domain.model.schedule.Schedule;
 import software.ulpgc.register.domain.model.schedule.ShiftSchedule;
 import software.ulpgc.register.domain.model.schedule.SplitSchedule;
@@ -11,6 +12,7 @@ import software.ulpgc.register.infrastructure.adapter.in.http.ScheduleDto.SlotDt
 
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -36,16 +38,19 @@ final class ScheduleMapper {
             case "SPLIT" -> new SplitSchedule(dto.id(), dto.name(), slotsOf(dto.slots()), daysOf(dto.workingDays()));
             case "SHIFT" -> new ShiftSchedule(dto.id(), dto.name(), weeklySlotsOf(dto.weeklySlots()));
             case "DUTY" -> new DutySchedule(dto.id(), dto.name(), weeklySlotsOf(dto.weeklySlots()), modeOf(dto.mode()));
+            case "ROTATING" -> new RotatingSchedule(dto.id(), dto.name(), dateOf(dto.cycleStart()), weeksOf(dto.weeks()));
             default -> throw new IllegalArgumentException("Unsupported schedule type: " + type);
         };
     }
 
     static ScheduleDto toDto(Schedule schedule) {
         return switch (schedule) {
-            case ContinuousSchedule s -> new ScheduleDto("CONTINUOUS", s.id(), s.name(), toDto(s.slot()), null, namesOf(s.workingDays()), null, null);
-            case SplitSchedule s -> new ScheduleDto("SPLIT", s.id(), s.name(), null, toDtos(s.slots()), namesOf(s.workingDays()), null, null);
-            case ShiftSchedule s -> new ScheduleDto("SHIFT", s.id(), s.name(), null, null, null, toDtos(s.weeklySlots()), null);
-            case DutySchedule s -> new ScheduleDto("DUTY", s.id(), s.name(), null, null, null, toDtos(s.weeklySlots()), s.mode().name());
+            case ContinuousSchedule s -> new ScheduleDto("CONTINUOUS", s.id(), s.name(), toDto(s.slot()), null, namesOf(s.workingDays()), null, null, null, null);
+            case SplitSchedule s -> new ScheduleDto("SPLIT", s.id(), s.name(), null, toDtos(s.slots()), namesOf(s.workingDays()), null, null, null, null);
+            case ShiftSchedule s -> new ScheduleDto("SHIFT", s.id(), s.name(), null, null, null, toDtos(s.weeklySlots()), null, null, null);
+            case RotatingSchedule s -> new ScheduleDto("ROTATING", s.id(), s.name(), null, null, null, null, null,
+                    s.cycleStart().toString(), s.weeks().stream().map(ScheduleMapper::toDtos).toList());
+            case DutySchedule s -> new ScheduleDto("DUTY", s.id(), s.name(), null, null, null, toDtos(s.weeklySlots()), s.mode().name(), null, null);
             default -> throw new IllegalArgumentException("Unsupported schedule type");
         };
     }
@@ -76,6 +81,19 @@ final class ScheduleMapper {
         Map<DayOfWeek, TimeSlot> result = new EnumMap<>(DayOfWeek.class);
         slots.forEach((day, slot) -> result.put(dayOf(day), slotOf(slot)));
         return result;
+    }
+
+    private static List<Map<DayOfWeek, TimeSlot>> weeksOf(List<Map<String, SlotDto>> weeks) {
+        if (weeks == null) throw new IllegalArgumentException("Rotation weeks are required");
+        return weeks.stream().map(ScheduleMapper::weeklySlotsOf).toList();
+    }
+
+    private static LocalDate dateOf(String value) {
+        try {
+            return LocalDate.parse(required(value, "cycleStart"));
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("Invalid cycleStart. Expected YYYY-MM-DD", e);
+        }
     }
 
     private static DutyMode modeOf(String value) {

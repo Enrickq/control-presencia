@@ -29,6 +29,6 @@ class AttendanceIncidentTest {
     }
 
     private AttendanceSummary summary(AttendanceStatus status, long late) {
-        return new AttendanceSummary("DEMO", LocalDate.of(2026, 11, 20), 0, 0, late, status);
+        return new AttendanceSummary("DEMO", LocalDate.of(2026, 11, 20), 0, 0, late, 0, status);
     }
 }
