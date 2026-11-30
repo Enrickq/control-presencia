@@ -33,6 +33,12 @@ public final class QueryPanel extends JPanel implements QueryController.View {
     public QueryPanel() {
         super(new BorderLayout(8, 12));
         setBorder(new EmptyBorder(14, 16, 14, 16));
+        add(header(), BorderLayout.NORTH);
+        add(results(), BorderLayout.CENTER);
+        setPreferredSize(new Dimension(730, 460));
+    }
+
+    private JPanel header() {
         JPanel form = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 4));
         addField(form, "Empleado", employee);
         addField(form, "Fecha (AAAA-MM-DD)", date);
@@ -43,21 +49,26 @@ public final class QueryPanel extends JPanel implements QueryController.View {
         header.add(form);
         header.add(period);
         header.add(context);
-        add(header, BorderLayout.NORTH);
+        return header;
+    }
 
+    private JPanel results() {
         JPanel indicators = new JPanel(new GridLayout(1, 2, 8, 0));
         indicators.add(section("Indicadores de asistencia", new JScrollPane(summary)));
         indicators.add(section("Incidencias", new JScrollPane(incidents)));
+        JPanel results = new JPanel(new BorderLayout(0, 10));
+        results.add(indicators, BorderLayout.NORTH);
+        results.add(punches(), BorderLayout.CENTER);
+        return results;
+    }
+
+    private JPanel punches() {
         JTable table = new JTable(rows);
         table.setFillsViewportHeight(true);
         table.getAccessibleContext().setAccessibleName("Fichajes del día UTC");
         JPanel punches = section("Fichajes (UTC)", new JScrollPane(table));
         punches.add(punchStatus, BorderLayout.SOUTH);
-        JPanel results = new JPanel(new BorderLayout(0, 10));
-        results.add(indicators, BorderLayout.NORTH);
-        results.add(punches, BorderLayout.CENTER);
-        add(results, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(730, 460));
+        return punches;
     }
 
     private static JPanel section(String title, JComponent component) {

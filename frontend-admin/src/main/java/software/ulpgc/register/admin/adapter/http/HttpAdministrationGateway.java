@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class HttpAdministrationGateway implements AdministrationGateway {
     private final URI api;
@@ -55,13 +56,13 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
     }
 
     public CompletableFuture<Void> rename(Rename rename) {
-        return send("PUT", "employees/" + segment(rename.employeeId()), Map.of("name", rename.name()), 200,
+        return send(() -> request("PUT", "employees/" + segment(rename.employeeId()), Map.of("name", rename.name())), 200,
                 Map.of("id", rename.employeeId(), "name", rename.name()));
     }
 
     public CompletableFuture<Void> endAssignment(EndAssignment end) {
-        return send("PATCH", "employees/" + segment(end.employeeId()) + "/assignments/" + end.validFrom(),
-                Map.of("validThrough", end.validThrough()), 200,
+        return send(() -> request("PATCH", "employees/" + segment(end.employeeId()) + "/assignments/" + end.validFrom(),
+                Map.of("validThrough", end.validThrough())), 200,
                 Map.of("employeeId", end.employeeId(), "validFrom", end.validFrom(), "validThrough", end.validThrough()));
     }
 
@@ -81,21 +82,28 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
     }
 
     private CompletableFuture<Void> post(String resource, Object value, Map<String, String> expected) {
-        return send("POST", resource, value, 201, expected);
+        return send(() -> request("POST", resource, value), 201, expected);
     }
 
-    private CompletableFuture<Void> send(String method, String resource, Object value, int status, Map<String, String> expected) {
-        String body;
+    private HttpRequest request(String method, String resource, Object value) {
         try {
-            body = json.writeValueAsString(value);
+            return HttpRequest.newBuilder(api.resolve(resource))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json; charset=UTF-8").header("Accept", "application/json")
+                    .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(value))).build();
         } catch (JsonProcessingException error) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("No se pudo preparar el formulario.", error));
+            throw new IllegalArgumentException("No se pudo preparar el formulario.", error);
         }
-        HttpRequest request = HttpRequest.newBuilder(api.resolve(resource))
-                .timeout(Duration.ofSeconds(10))
-                .header("Content-Type", "application/json; charset=UTF-8").header("Accept", "application/json")
-                .method(method, HttpRequest.BodyPublishers.ofString(body)).build();
-        return exchange.apply(request)
+    }
+
+    private CompletableFuture<Void> send(Supplier<HttpRequest> request, int status, Map<String, String> expected) {
+        HttpRequest built;
+        try {
+            built = request.get();
+        } catch (IllegalArgumentException error) {
+            return CompletableFuture.failedFuture(error);
+        }
+        return exchange.apply(built)
                 .exceptionally(error -> { throw new IllegalStateException(
                         "Sin confirmación del servidor. Comprueba la conexión y los datos antes de repetir.", error); })
                 .thenAccept(reply -> {
@@ -127,20 +135,6 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
         } catch (JsonProcessingException ignored) {
             reason = "";
         }
-        String message = switch (reason) {
-            case "Employee already exists" -> "Ya existe un empleado con ese código.";
-            case "Schedule already exists" -> "Ya existe un horario con ese código.";
-            case "Employee does not exist" -> "No existe el empleado indicado.";
-            case "Schedule does not exist" -> "No existe el horario indicado.";
-            case "Assignment does not exist" -> "No existe una asignación que empiece en esa fecha.";
-            case "New end must fall within the current assignment" -> "La nueva fecha final debe estar dentro de la asignación actual.";
-            case "Employee name is required" -> "Escribe el nuevo nombre del empleado.";
-            case "Holiday already exists" -> "Ya hay un festivo registrado en esa fecha.";
-            case "Schedule assignments overlap" -> "El empleado ya tiene una asignación en ese período.";
-            case "Split schedule slots must not overlap or touch" -> "Deja una pausa entre los tramos del horario partido.";
-            case "Split schedule slots must be within one day" -> "Los tramos del horario partido deben terminar el mismo día.";
-            default -> reason.isBlank() ? "El servidor no ha confirmado la operación." : reason;
-        };
-        return message + " (HTTP " + reply.statusCode() + ")";
+        return ServerMessages.translate(reason) + " (HTTP " + reply.statusCode() + ")";
     }
 }

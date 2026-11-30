@@ -11,10 +11,10 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import static software.ulpgc.register.frontend.adapter.swing.PunchStyle.*;
+import software.ulpgc.register.frontend.adapter.swing.PunchSection.Input;
+
 public final class PunchPanel extends JPanel implements PunchController.View {
-    private static final Color NAVY = new Color(27, 49, 75);
-    private static final Color MUTED = new Color(86, 101, 119);
-    private static final Color GREEN = new Color(25, 111, 84);
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
 
@@ -30,34 +30,52 @@ public final class PunchPanel extends JPanel implements PunchController.View {
         setLayout(new BorderLayout(0, 20));
         setBackground(new Color(244, 247, 250));
         setBorder(new EmptyBorder(28, 32, 26, 32));
+        add(heading(), BorderLayout.NORTH);
+        add(form(), BorderLayout.CENTER);
+        add(result(), BorderLayout.SOUTH);
+        setPreferredSize(new Dimension(650, 650));
+    }
 
+    private JPanel heading() {
         JPanel heading = column();
-        JLabel title = new JLabel("Control de presencia");
-        title.setFont(font(Font.BOLD, 28));
-        title.setForeground(NAVY);
-        heading.add(title);
+        heading.add(text("Control de presencia", Font.BOLD, 28, NAVY));
         heading.add(Box.createVerticalStrut(6));
-        JLabel subtitle = new JLabel("Registra tu entrada o salida del centro de trabajo.");
-        subtitle.setFont(font(Font.PLAIN, 14));
-        subtitle.setForeground(MUTED);
-        heading.add(subtitle);
-        add(heading, BorderLayout.NORTH);
+        heading.add(text("Registra tu entrada o salida del centro de trabajo.", Font.PLAIN, 14, MUTED));
+        return heading;
+    }
 
+    private JPanel form() {
         JPanel content = column();
-        content.add(section("Empleado", "Identificador del empleado", employeeId,
-                "Nombre del empleado", employeeName));
+        content.add(new PunchSection("Empleado", new Input("Identificador del empleado", employeeId),
+                new Input("Nombre del empleado", employeeName)).build());
         content.add(Box.createVerticalStrut(16));
-        content.add(section("Centro de trabajo", "Identificador del centro", placeId,
-                "Nombre del centro", placeName));
+        content.add(new PunchSection("Centro de trabajo", new Input("Identificador del centro", placeId),
+                new Input("Nombre del centro", placeName)).build());
         content.add(Box.createVerticalStrut(20));
+        content.add(actions());
+        return content;
+    }
+
+    private JPanel actions() {
         JPanel actions = new JPanel(new GridLayout(1, 2, 12, 0));
         actions.setOpaque(false);
         actions.add(entry);
         actions.add(exit);
         actions.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.add(actions);
-        add(content, BorderLayout.CENTER);
+        return actions;
+    }
 
+    private JScrollPane result() {
+        styleStatus();
+        JScrollPane result = new JScrollPane(status,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        result.setBorder(BorderFactory.createEmptyBorder());
+        result.setPreferredSize(new Dimension(580, 128));
+        return result;
+    }
+
+    private void styleStatus() {
         status.setName("status");
         status.setEditable(false);
         status.setLineWrap(true);
@@ -71,13 +89,6 @@ public final class PunchPanel extends JPanel implements PunchController.View {
         status.getAccessibleContext().setAccessibleName("Resultado del fichaje");
         status.setText("Completa los cuatro campos y elige entrada o salida.\n"
                 + "La hora del fichaje se asigna en el servidor.");
-        JScrollPane result = new JScrollPane(status,
-                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        result.setBorder(BorderFactory.createEmptyBorder());
-        result.setPreferredSize(new Dimension(580, 128));
-        add(result, BorderLayout.SOUTH);
-        setPreferredSize(new Dimension(650, 650));
     }
 
     public void bind(PunchController controller) {
@@ -112,81 +123,8 @@ public final class PunchPanel extends JPanel implements PunchController.View {
 
     @Override
     public void showError(String message) {
-        status.setForeground(new Color(151, 47, 37));
+        status.setForeground(RED);
         status.setText(message);
         status.setCaretPosition(0);
-    }
-
-    private static JPanel section(String title, String firstLabel, JTextField first,
-                                  String secondLabel, JTextField second) {
-        JPanel card = new JPanel(new GridBagLayout());
-        card.setBackground(Color.WHITE);
-        card.setBorder(new EmptyBorder(16, 18, 16, 18));
-        card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        GridBagConstraints cell = new GridBagConstraints();
-        cell.gridx = 0;
-        cell.gridy = 0;
-        cell.gridwidth = 2;
-        cell.weightx = 1;
-        cell.fill = GridBagConstraints.HORIZONTAL;
-        JLabel heading = new JLabel(title);
-        heading.setFont(font(Font.BOLD, 16));
-        heading.setForeground(NAVY);
-        cell.insets = new Insets(0, 0, 12, 0);
-        card.add(heading, cell);
-        cell.gridwidth = 1;
-        cell.gridy = 1;
-        cell.insets = new Insets(0, 0, 6, 12);
-        card.add(label(firstLabel, first), cell);
-        cell.gridx = 1;
-        cell.insets = new Insets(0, 0, 6, 0);
-        card.add(label(secondLabel, second), cell);
-        cell.gridy = 2;
-        cell.gridx = 0;
-        cell.insets = new Insets(0, 0, 0, 12);
-        card.add(first, cell);
-        cell.gridx = 1;
-        cell.insets = new Insets(0, 0, 0, 0);
-        card.add(second, cell);
-        return card;
-    }
-
-    private static JLabel label(String text, JTextField target) {
-        JLabel label = new JLabel(text);
-        label.setLabelFor(target);
-        label.setFont(font(Font.PLAIN, 12));
-        label.setForeground(MUTED);
-        return label;
-    }
-
-    private static JTextField field(String name) {
-        JTextField field = new JTextField(18);
-        field.setName(name);
-        field.setFont(font(Font.PLAIN, 15));
-        field.setMargin(new Insets(8, 9, 8, 9));
-        return field;
-    }
-
-    private static JButton button(String text, String name, Color color) {
-        JButton button = new JButton(text);
-        button.setName(name);
-        button.setFont(font(Font.BOLD, 15));
-        button.setForeground(Color.WHITE);
-        button.setBackground(color);
-        button.setOpaque(true);
-        button.setBorderPainted(false);
-        button.setMargin(new Insets(14, 16, 14, 16));
-        return button;
-    }
-
-    private static JPanel column() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setOpaque(false);
-        return panel;
-    }
-
-    private static Font font(int style, int size) {
-        return new Font("Segoe UI", style, size);
     }
 }

@@ -53,6 +53,10 @@ public final class QueryController {
             view.invalidInput(error.getMessage());
             return;
         }
+        request(query, through);
+    }
+
+    private void request(DayQuery query, LocalDate through) {
         busy = true;
         CompletableFuture<Void> attendance;
         if (query.date().equals(through)) {
