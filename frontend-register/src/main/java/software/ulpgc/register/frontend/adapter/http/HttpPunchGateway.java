@@ -8,23 +8,28 @@ import software.ulpgc.register.frontend.model.PunchData;
 import software.ulpgc.register.frontend.model.PunchReceipt;
 import software.ulpgc.register.frontend.model.PunchType;
 import software.ulpgc.register.frontend.port.PunchException;
+import software.ulpgc.register.frontend.port.PresenceGateway;
 import software.ulpgc.register.frontend.port.PunchGateway;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static software.ulpgc.register.frontend.port.PunchException.Kind.*;
 
-public final class HttpPunchGateway implements PunchGateway, AutoCloseable {
+public final class HttpPunchGateway implements PunchGateway, PresenceGateway, AutoCloseable {
     private static final String UNCERTAIN =
             "No se puede confirmar el fichaje. Consulta los registros antes de repetirlo.";
     private final ObjectMapper mapper = new ObjectMapper();
@@ -71,6 +76,37 @@ public final class HttpPunchGateway implements PunchGateway, AutoCloseable {
                             "No se ha recibido una respuesta del servidor. " + UNCERTAIN, error);
                 })
                 .thenApply(response -> confirmedReceipt(response, punch));
+    }
+
+    @Override
+    public CompletableFuture<Optional<PunchReceipt>> lastPunch(String employeeId) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        URI uri = URI.create(endpoint + "?employeeId=" + URLEncoder.encode(employeeId, StandardCharsets.UTF_8)
+                + "&from=" + today.minusDays(1) + "&to=" + today);
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).header("Accept", "application/json").GET().build();
+        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                .exceptionally(error -> {
+                    throw new PunchException(UNAVAILABLE, "No se ha podido consultar el estado actual. Comprueba la conexión.", error);
+                })
+                .thenApply(response -> {
+                    if (response.statusCode() != 200) throw failure(response);
+                    return last(response.body(), employeeId);
+                });
+    }
+
+    private Optional<PunchReceipt> last(String body, String employeeId) {
+        try {
+            JsonNode rows = mapper.readTree(body);
+            if (rows == null || !rows.isArray()) throw new IllegalArgumentException("Se esperaba una lista de fichajes.");
+            if (rows.isEmpty()) return Optional.empty();
+            JsonNode row = rows.get(rows.size() - 1);
+            PunchReceipt punch = new PunchReceipt(text(row, "employeeId"), text(row, "placeId"),
+                    PunchType.valueOf(text(row, "type")), Instant.parse(text(row, "timestamp")));
+            if (!punch.employeeId().equals(employeeId)) throw new IllegalArgumentException("El fichaje es de otro empleado.");
+            return Optional.of(punch);
+        } catch (IOException | IllegalArgumentException | java.time.DateTimeException error) {
+            throw new PunchException(INVALID_RESPONSE, "La respuesta del servidor no es válida.", error);
+        }
     }
 
     private PunchReceipt confirmedReceipt(HttpResponse<String> response, PunchData punch) {

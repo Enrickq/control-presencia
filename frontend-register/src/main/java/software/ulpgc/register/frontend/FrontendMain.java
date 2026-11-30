@@ -2,6 +2,7 @@ package software.ulpgc.register.frontend;
 
 import software.ulpgc.register.frontend.adapter.http.HttpPunchGateway;
 import software.ulpgc.register.frontend.adapter.swing.PunchPanel;
+import software.ulpgc.register.frontend.application.PresenceController;
 import software.ulpgc.register.frontend.application.PunchController;
 
 import javax.swing.*;
@@ -46,6 +47,7 @@ public final class FrontendMain {
         PunchPanel panel = new PunchPanel();
         PunchController controller = new PunchController(gateway, panel, SwingUtilities::invokeLater);
         panel.bind(controller);
+        panel.bind(new PresenceController(gateway, panel, SwingUtilities::invokeLater));
 
         JFrame frame = new JFrame("Control de Presencia · Registro");
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
