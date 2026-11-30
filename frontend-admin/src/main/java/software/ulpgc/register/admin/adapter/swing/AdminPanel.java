@@ -10,25 +10,29 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
 
-public final class AdminPanel extends JPanel {
+public final class AdminPanel {
     private record Action(String label, Supplier<CompletableFuture<String>> operation) {}
 
     private final AdministrationGateway gateway;
+    private final JPanel panel = new JPanel(new BorderLayout(0, 10));
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTextArea status = new JTextArea(2, 42);
     private boolean pending;
 
     public AdminPanel(AdministrationGateway gateway) {
-        super(new BorderLayout(0, 10));
         this.gateway = gateway;
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         employeeTab();
         scheduleTab();
         assignmentTab();
         holidayTab();
         historyTab();
-        add(tabs, BorderLayout.CENTER);
-        add(new JScrollPane(statusArea()), BorderLayout.SOUTH);
+        panel.add(tabs, BorderLayout.CENTER);
+        panel.add(new JScrollPane(statusArea()), BorderLayout.SOUTH);
+    }
+
+    public JComponent component() {
+        return panel;
     }
 
     public boolean canClose() {
@@ -42,7 +46,7 @@ public final class AdminPanel extends JPanel {
         Fields form = new Fields();
         form.row("Código de empleado", id);
         form.row("Nombre del empleado", name);
-        addTab("Empleados", form,
+        addTab("Empleados", form.component(),
                 new Action("Crear empleado", () -> {
                     Employee value = new Employee(id.getText(), name.getText());
                     return gateway.createEmployee(value).thenApply(done -> "Empleado creado: " + value.id());
@@ -55,7 +59,7 @@ public final class AdminPanel extends JPanel {
 
     private void scheduleTab() {
         ScheduleEditor editor = new ScheduleEditor();
-        addTab("Horarios", editor, new Action("Crear horario", () -> {
+        addTab("Horarios", editor.component(), new Action("Crear horario", () -> {
             Schedule value = editor.read();
             return gateway.createSchedule(value).thenApply(done -> "Horario creado: " + value.id());
         }));
@@ -71,7 +75,7 @@ public final class AdminPanel extends JPanel {
         form.row("Código de horario", schedule);
         form.row("Desde (AAAA-MM-DD)", from);
         form.row("Hasta (AAAA-MM-DD)", through);
-        addTab("Asignaciones", form,
+        addTab("Asignaciones", form.component(),
                 new Action("Asignar horario", () -> {
                     Assignment value = new Assignment(employee.getText(), schedule.getText(), from.getText(), through.getText());
                     return gateway.assign(value).thenApply(done -> "Horario " + value.scheduleId() + " asignado a "
@@ -90,7 +94,7 @@ public final class AdminPanel extends JPanel {
         Fields form = new Fields();
         form.row("Fecha (AAAA-MM-DD)", date);
         form.row("Nombre del festivo", name);
-        addTab("Festivos", form, new Action("Registrar festivo", () -> {
+        addTab("Festivos", form.component(), new Action("Registrar festivo", () -> {
             Holiday value = new Holiday(date.getText(), name.getText());
             return gateway.createHoliday(value).thenApply(done -> "Festivo registrado: " + value.date() + " (" + value.name() + ").");
         }));

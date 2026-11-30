@@ -57,7 +57,7 @@ public final class QueryMain {
         QueryPanel panel = new QueryPanel();
         panel.bind(new QueryController(gateway, panel, SwingUtilities::invokeLater));
         JFrame frame = new JFrame("Control de Presencia · Consulta de asistencia");
-        frame.setContentPane(panel);
+        frame.setContentPane(panel.component());
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent event) { client.shutdownNow(); }

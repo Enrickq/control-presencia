@@ -83,7 +83,7 @@ El backend arranca vacío. El recorrido mínimo es: en **Administración** crear
                  data/events: *.log (fichajes) y *.jsonl (administración)
 ```
 
-Cada escritorio es un proceso independiente que solo conoce el contrato HTTP. Ninguno depende del código del backend. Cada uno tiene su propia mini arquitectura hexagonal: `model`, `port` (el gateway), `application` (controlador), `adapter/swing` y `adapter/http`, con un `Main` que hace de raíz de composición.
+Cada escritorio es un proceso independiente que solo conoce el contrato HTTP. Ninguno depende del código del backend. Cada uno tiene su propia mini arquitectura hexagonal: `model`, `port` (el gateway), `application` (controlador), `adapter/swing` y `adapter/http`, con un `Main` que hace de raíz de composición. Las vistas Swing no heredan de `JPanel`: guardan su panel y lo entregan con `component()` (composición sobre herencia). Solo las excepciones heredan de `RuntimeException`, porque Java lo exige.
 
 ## 5. Arquitectura del backend
 

@@ -8,7 +8,7 @@ import java.time.format.TextStyle;
 import java.util.*;
 import java.util.List;
 
-final class ScheduleEditor extends JPanel {
+final class ScheduleEditor {
     private static final Locale SPANISH = Locale.forLanguageTag("es");
     private final JTextField id = new JTextField(14);
     private final JTextField name = new JTextField(24);
@@ -20,9 +20,9 @@ final class ScheduleEditor extends JPanel {
     private final JTextField cycleStart = new JTextField();
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
+    private final JPanel panel = new JPanel(new BorderLayout());
 
     ScheduleEditor() {
-        super(new BorderLayout());
         Fields fields = new Fields();
         fields.row("Código de horario", id);
         fields.row("Nombre del horario", name);
@@ -31,8 +31,8 @@ final class ScheduleEditor extends JPanel {
         JPanel times = new JPanel(timeLayout);
         cards.add(regularCard(times), "regular");
         cards.add(shiftCard(), "turnos");
-        add(fields, BorderLayout.NORTH);
-        add(cards, BorderLayout.CENTER);
+        panel.add(fields.component(), BorderLayout.NORTH);
+        panel.add(cards, BorderLayout.CENTER);
         type.addActionListener(e -> {
             boolean weeklyType = type.getSelectedIndex() >= 2;
             layout.show(cards, weeklyType ? "turnos" : "regular");
@@ -40,7 +40,11 @@ final class ScheduleEditor extends JPanel {
         });
     }
 
-    private Fields regularCard(JPanel times) {
+    JPanel component() {
+        return panel;
+    }
+
+    private JPanel regularCard(JPanel times) {
         JPanel calendar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         for (DayOfWeek day : DayOfWeek.values()) {
             JCheckBox check = new JCheckBox(day.getDisplayName(TextStyle.SHORT, SPANISH), day.getValue() <= 5);
@@ -52,7 +56,7 @@ final class ScheduleEditor extends JPanel {
         Fields regular = new Fields();
         regular.row("Días de trabajo", calendar);
         regular.row("Tramos (HH:mm-HH:mm)", times);
-        return regular;
+        return regular.component();
     }
 
     private JPanel shiftCard() {
@@ -66,7 +70,7 @@ final class ScheduleEditor extends JPanel {
         JPanel turnos = new JPanel(new BorderLayout());
         turnos.add(new JLabel("<html>Un tramo por día (08:00-16:00). Deja en blanco los días libres.<br>"
                 + "En turnos rotatorios separa cada semana con «/»: 06:00-14:00 / 22:00-06:00 /  (vacío = semana libre).</html>"), BorderLayout.NORTH);
-        turnos.add(weekly, BorderLayout.CENTER);
+        turnos.add(weekly.component(), BorderLayout.CENTER);
         return turnos;
     }
 

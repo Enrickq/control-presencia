@@ -32,34 +32,43 @@ public final class ScheduleJsonCodec {
         json.put("id", schedule.id());
         json.put("name", schedule.name());
         switch (schedule) {
-            case ContinuousSchedule continuous -> {
-                json.put("type", "CONTINUOUS");
-                json.set("slot", encodeSlot(continuous.slot()));
-                json.set("workingDays", encodeDays(continuous.workingDays()));
-            }
-            case SplitSchedule split -> {
-                json.put("type", "SPLIT");
-                json.set("slots", encodeSlots(split.slots()));
-                json.set("workingDays", encodeDays(split.workingDays()));
-            }
-            case ShiftSchedule shift -> {
-                json.put("type", "SHIFT");
-                json.set("weeklySlots", encodeWeeklySlots(shift.weeklySlots()));
-            }
-            case RotatingSchedule rotating -> {
-                json.put("type", "ROTATING");
-                json.put("cycleStart", rotating.cycleStart().toString());
-                ArrayNode weeks = json.putArray("weeks");
-                rotating.weeks().forEach(week -> weeks.add(encodeWeeklySlots(week)));
-            }
-            case DutySchedule duty -> {
-                json.put("type", "DUTY");
-                json.put("mode", duty.mode().name());
-                json.set("weeklySlots", encodeWeeklySlots(duty.weeklySlots()));
-            }
+            case ContinuousSchedule continuous -> continuous(json, continuous);
+            case SplitSchedule split -> split(json, split);
+            case ShiftSchedule shift -> weekly(json, "SHIFT", shift.weeklySlots());
+            case RotatingSchedule rotating -> rotating(json, rotating);
+            case DutySchedule duty -> duty(json, duty);
             default -> throw new IllegalArgumentException("Unsupported schedule type");
         }
         return json;
+    }
+
+    private void continuous(ObjectNode json, ContinuousSchedule schedule) {
+        json.put("type", "CONTINUOUS");
+        json.set("slot", encodeSlot(schedule.slot()));
+        json.set("workingDays", encodeDays(schedule.workingDays()));
+    }
+
+    private void split(ObjectNode json, SplitSchedule schedule) {
+        json.put("type", "SPLIT");
+        json.set("slots", encodeSlots(schedule.slots()));
+        json.set("workingDays", encodeDays(schedule.workingDays()));
+    }
+
+    private void rotating(ObjectNode json, RotatingSchedule schedule) {
+        json.put("type", "ROTATING");
+        json.put("cycleStart", schedule.cycleStart().toString());
+        ArrayNode weeks = json.putArray("weeks");
+        schedule.weeks().forEach(week -> weeks.add(encodeWeeklySlots(week)));
+    }
+
+    private void duty(ObjectNode json, DutySchedule schedule) {
+        weekly(json, "DUTY", schedule.weeklySlots());
+        json.put("mode", schedule.mode().name());
+    }
+
+    private void weekly(ObjectNode json, String type, Map<DayOfWeek, TimeSlot> slots) {
+        json.put("type", type);
+        json.set("weeklySlots", encodeWeeklySlots(slots));
     }
 
     public Schedule decode(JsonNode json) {
