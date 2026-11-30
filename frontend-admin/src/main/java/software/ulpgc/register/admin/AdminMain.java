@@ -47,7 +47,7 @@ public final class AdminMain {
     private static void open(HttpAdministrationGateway gateway, HttpClient client) {
         JFrame frame = new JFrame("Control de Presencia · Administración");
         AdminPanel panel = new AdminPanel(gateway);
-        frame.setContentPane(panel);
+        frame.setContentPane(panel.component());
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { if (panel.canClose()) frame.dispose(); }

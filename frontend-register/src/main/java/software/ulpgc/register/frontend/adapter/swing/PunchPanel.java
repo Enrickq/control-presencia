@@ -16,10 +16,11 @@ import java.util.List;
 import static software.ulpgc.register.frontend.adapter.swing.PunchStyle.*;
 import software.ulpgc.register.frontend.adapter.swing.PunchSection.Input;
 
-public final class PunchPanel extends JPanel implements PunchController.View, PresenceController.View {
+public final class PunchPanel implements PunchController.View, PresenceController.View {
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
 
+    private final JPanel panel = new JPanel(new BorderLayout(0, 20));
     private final JTextField employeeId = field("employeeId");
     private final JTextField employeeName = field("employeeName");
     private final JTextField placeId = field("placeId");
@@ -30,13 +31,16 @@ public final class PunchPanel extends JPanel implements PunchController.View, Pr
     private final JTextArea status = new JTextArea(5, 40);
 
     public PunchPanel() {
-        setLayout(new BorderLayout(0, 20));
-        setBackground(new Color(244, 247, 250));
-        setBorder(new EmptyBorder(28, 32, 26, 32));
-        add(heading(), BorderLayout.NORTH);
-        add(form(), BorderLayout.CENTER);
-        add(result(), BorderLayout.SOUTH);
-        setPreferredSize(new Dimension(650, 650));
+        panel.setBackground(new Color(244, 247, 250));
+        panel.setBorder(new EmptyBorder(28, 32, 26, 32));
+        panel.add(heading(), BorderLayout.NORTH);
+        panel.add(form(), BorderLayout.CENTER);
+        panel.add(result(), BorderLayout.SOUTH);
+        panel.setPreferredSize(new Dimension(650, 650));
+    }
+
+    public JComponent component() {
+        return panel;
     }
 
     private JPanel heading() {

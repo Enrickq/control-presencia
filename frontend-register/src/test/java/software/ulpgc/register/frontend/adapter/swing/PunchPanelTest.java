@@ -19,7 +19,7 @@ class PunchPanelTest {
     @Test
     void preferredLayoutKeepsTheFormActionsAndResultVisible() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            PunchPanel panel = new PunchPanel();
+            JComponent panel = new PunchPanel().component();
             panel.setSize(panel.getPreferredSize());
             layout(panel);
             for (String name : new String[]{"employeeId", "employeeName", "placeId", "placeName", "entry", "exit", "status"}) {
@@ -52,25 +52,25 @@ class PunchPanelTest {
                 calls.incrementAndGet();
                 return pending;
             }, edtView(panel), SwingUtilities::invokeLater));
-            component(panel, "entry", JButton.class).doClick();
-            assertThat(component(panel, "entry", JButton.class).isEnabled()).isFalse();
-            assertThat(component(panel, "exit", JButton.class).isEnabled()).isFalse();
-            assertThat(component(panel, "employeeId", JTextField.class).isEnabled()).isFalse();
-            assertThat(component(panel, "status", JTextArea.class).getText()).contains("Enviando");
+            component(panel.component(), "entry", JButton.class).doClick();
+            assertThat(component(panel.component(), "entry", JButton.class).isEnabled()).isFalse();
+            assertThat(component(panel.component(), "exit", JButton.class).isEnabled()).isFalse();
+            assertThat(component(panel.component(), "employeeId", JTextField.class).isEnabled()).isFalse();
+            assertThat(component(panel.component(), "status", JTextArea.class).getText()).contains("Enviando");
         });
 
         assertThat(calls.get()).isOne();
         assertThat(pending.isDone()).isFalse();
         SwingUtilities.invokeAndWait(() ->
-                assertThat(component(ref.get(), "status", JTextArea.class).getText()).contains("Enviando"));
+                assertThat(component(ref.get().component(), "status", JTextArea.class).getText()).contains("Enviando"));
         assertThat(SwingUtilities.isEventDispatchThread()).isFalse();
         pending.complete(new PunchReceipt("EMP-1", "CENTRO-1", PunchType.IN,
                 Instant.parse("2026-11-15T08:10:30Z")));
         SwingUtilities.invokeAndWait(() -> {
             PunchPanel panel = ref.get();
-            assertThat(component(panel, "entry", JButton.class).isEnabled()).isTrue();
-            assertThat(component(panel, "exit", JButton.class).isEnabled()).isTrue();
-            assertThat(component(panel, "status", JTextArea.class).getText())
+            assertThat(component(panel.component(), "entry", JButton.class).isEnabled()).isTrue();
+            assertThat(component(panel.component(), "exit", JButton.class).isEnabled()).isTrue();
+            assertThat(component(panel.component(), "status", JTextArea.class).getText())
                     .contains("Entrada registrada correctamente", "15/11/2026 08:10:30 UTC", "EMP-1");
         });
         assertThat(calls.get()).isOne();
@@ -89,29 +89,29 @@ class PunchPanelTest {
                 calls.incrementAndGet();
                 return pending;
             }, edtView(panel), SwingUtilities::invokeLater));
-            component(panel, "exit", JButton.class).doClick();
+            component(panel.component(), "exit", JButton.class).doClick();
         });
 
         pending.completeExceptionally(new PunchException(PunchException.Kind.CONFLICT, "No hay una entrada previa."));
         SwingUtilities.invokeAndWait(() -> {
             PunchPanel panel = ref.get();
-            assertThat(component(panel, "employeeId", JTextField.class).getText()).isEqualTo("EMP-1");
-            assertThat(component(panel, "employeeName", JTextField.class).getText()).isEqualTo("Ana García");
-            assertThat(component(panel, "placeId", JTextField.class).getText()).isEqualTo("CENTRO-1");
-            assertThat(component(panel, "placeName", JTextField.class).getText()).isEqualTo("Oficina central");
-            assertThat(component(panel, "status", JTextArea.class).getText()).isEqualTo("No hay una entrada previa.");
-            assertThat(component(panel, "exit", JButton.class).isEnabled()).isTrue();
-            assertThat(component(panel, "employeeId", JTextField.class).isEnabled()).isTrue();
+            assertThat(component(panel.component(), "employeeId", JTextField.class).getText()).isEqualTo("EMP-1");
+            assertThat(component(panel.component(), "employeeName", JTextField.class).getText()).isEqualTo("Ana García");
+            assertThat(component(panel.component(), "placeId", JTextField.class).getText()).isEqualTo("CENTRO-1");
+            assertThat(component(panel.component(), "placeName", JTextField.class).getText()).isEqualTo("Oficina central");
+            assertThat(component(panel.component(), "status", JTextArea.class).getText()).isEqualTo("No hay una entrada previa.");
+            assertThat(component(panel.component(), "exit", JButton.class).isEnabled()).isTrue();
+            assertThat(component(panel.component(), "employeeId", JTextField.class).isEnabled()).isTrue();
         });
         assertThat(calls.get()).isOne();
     }
 
     private static PunchPanel filledPanel() {
         PunchPanel panel = new PunchPanel();
-        component(panel, "employeeId", JTextField.class).setText("EMP-1");
-        component(panel, "employeeName", JTextField.class).setText("Ana García");
-        component(panel, "placeId", JTextField.class).setText("CENTRO-1");
-        component(panel, "placeName", JTextField.class).setText("Oficina central");
+        component(panel.component(), "employeeId", JTextField.class).setText("EMP-1");
+        component(panel.component(), "employeeName", JTextField.class).setText("Ana García");
+        component(panel.component(), "placeId", JTextField.class).setText("CENTRO-1");
+        component(panel.component(), "placeName", JTextField.class).setText("Oficina central");
         return panel;
     }
 
