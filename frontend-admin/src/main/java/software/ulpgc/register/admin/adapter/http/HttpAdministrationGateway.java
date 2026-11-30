@@ -29,41 +29,33 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
     }
 
     HttpAdministrationGateway(URI base, Function<HttpRequest, CompletableFuture<Reply>> exchange) {
-        if (!("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
-                || base.getHost() == null || base.getUserInfo() != null || base.getQuery() != null
-                || base.getFragment() != null || base.getPort() == 0 || base.getPort() > 65535) {
-            throw new IllegalArgumentException("Introduce una URL HTTP o HTTPS válida.");
-        }
         this.api = URI.create(base.toASCIIString().replaceAll("/+$", "") + "/api/v1/");
         this.exchange = exchange;
     }
 
     public CompletableFuture<Void> createEmployee(Employee employee) {
-        return post("employees", employee, Map.of("id", employee.id(), "name", employee.name()));
+        return post("employees", employee);
     }
 
     public CompletableFuture<Void> createSchedule(Schedule schedule) {
-        return post("schedules", schedule, Map.of("id", schedule.id(), "type", schedule.type()));
+        return post("schedules", schedule);
     }
 
     public CompletableFuture<Void> assign(Assignment assignment) {
-        return post("assignments", assignment, Map.of("employeeId", assignment.employeeId(),
-                "scheduleId", assignment.scheduleId(), "validFrom", assignment.validFrom(), "validThrough", assignment.validThrough()));
+        return post("assignments", assignment);
     }
 
     public CompletableFuture<Void> createHoliday(Holiday holiday) {
-        return post("holidays", holiday, Map.of("date", holiday.date(), "name", holiday.name()));
+        return post("holidays", holiday);
     }
 
     public CompletableFuture<Void> rename(Rename rename) {
-        return send(() -> request("PUT", "employees/" + segment(rename.employeeId()), Map.of("name", rename.name())), 200,
-                Map.of("id", rename.employeeId(), "name", rename.name()));
+        return send(() -> request("PUT", "employees/" + segment(rename.employeeId()), Map.of("name", rename.name())), 200);
     }
 
     public CompletableFuture<Void> endAssignment(EndAssignment end) {
         return send(() -> request("PATCH", "employees/" + segment(end.employeeId()) + "/assignments/" + end.validFrom(),
-                Map.of("validThrough", end.validThrough())), 200,
-                Map.of("employeeId", end.employeeId(), "validFrom", end.validFrom(), "validThrough", end.validThrough()));
+                Map.of("validThrough", end.validThrough())), 200);
     }
 
     public CompletableFuture<List<Change>> changes() {
@@ -81,8 +73,8 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
         });
     }
 
-    private CompletableFuture<Void> post(String resource, Object value, Map<String, String> expected) {
-        return send(() -> request("POST", resource, value), 201, expected);
+    private CompletableFuture<Void> post(String resource, Object value) {
+        return send(() -> request("POST", resource, value), 201);
     }
 
     private HttpRequest request(String method, String resource, Object value) {
@@ -96,7 +88,7 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
         }
     }
 
-    private CompletableFuture<Void> send(Supplier<HttpRequest> request, int status, Map<String, String> expected) {
+    private CompletableFuture<Void> send(Supplier<HttpRequest> request, int status) {
         HttpRequest built;
         try {
             built = request.get();
@@ -108,23 +100,11 @@ public final class HttpAdministrationGateway implements AdministrationGateway {
                         "Sin confirmación del servidor. Comprueba la conexión y los datos antes de repetir.", error); })
                 .thenAccept(reply -> {
                     if (reply.statusCode() != status) throw new IllegalStateException(errorMessage(reply));
-                    if (!confirms(reply.body(), expected)) throw new IllegalStateException(
-                            "La respuesta no confirma los datos enviados. Compruébalos antes de repetir.");
                 });
     }
 
     private static String segment(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-    }
-
-    private boolean confirms(String body, Map<String, String> expected) {
-        try {
-            var document = json.readTree(body);
-            return document != null && expected.entrySet().stream().allMatch(field ->
-                    field.getValue().equals(document.path(field.getKey()).textValue()));
-        } catch (JsonProcessingException error) {
-            return false;
-        }
     }
 
     private String errorMessage(Reply reply) {

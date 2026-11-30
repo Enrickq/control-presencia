@@ -13,7 +13,6 @@ public record DutySchedule(
         Map<DayOfWeek, TimeSlot> weeklySlots,
         DutyMode mode
 ) implements Schedule {
-
     public DutySchedule {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Schedule id is required");

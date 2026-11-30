@@ -14,7 +14,6 @@ public record RotatingSchedule(
         LocalDate cycleStart,
         List<Map<DayOfWeek, TimeSlot>> weeks
 ) implements Schedule {
-
     public RotatingSchedule {
         if (id == null || id.isBlank()) throw new IllegalArgumentException("Schedule id is required");
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Schedule name is required");

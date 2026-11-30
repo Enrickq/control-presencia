@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Set;
 
 public record HolidayAwareSchedule(Schedule schedule, Set<LocalDate> holidays) implements Schedule {
-
     public HolidayAwareSchedule {
         Objects.requireNonNull(schedule);
         holidays = Set.copyOf(holidays);

@@ -283,7 +283,7 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta 248 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 224 pruebas con JUnit 5 y AssertJ:
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).

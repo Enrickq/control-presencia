@@ -9,7 +9,6 @@ public record ScheduleAssignment(
         LocalDate validFrom,
         LocalDate validThrough
 ) {
-
     public ScheduleAssignment {
         if (employeeId == null || employeeId.isBlank()) {
             throw new IllegalArgumentException(
@@ -34,7 +33,6 @@ public record ScheduleAssignment(
     }
 
     public ScheduleAssignment endingOn(LocalDate newEnd) {
-        Objects.requireNonNull(newEnd);
         if (newEnd.isBefore(validFrom) || newEnd.isAfter(validThrough)) {
             throw new IllegalArgumentException(
                     "New end must fall within the current assignment"
@@ -44,8 +42,6 @@ public record ScheduleAssignment(
     }
 
     public boolean isActiveOn(LocalDate date) {
-        Objects.requireNonNull(date);
-
         return !date.isBefore(validFrom)
                 && !date.isAfter(validThrough);
     }

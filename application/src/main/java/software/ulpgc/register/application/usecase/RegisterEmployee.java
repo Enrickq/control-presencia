@@ -5,16 +5,9 @@ import software.ulpgc.register.application.port.in.RegisterEmployeeCommand;
 import software.ulpgc.register.application.port.out.EmployeeRepository;
 import software.ulpgc.register.domain.model.Employee;
 
-import java.util.Objects;
-
 public record RegisterEmployee(
         EmployeeRepository employees
 ) implements RegisterEmployeeCommand {
-
-    public RegisterEmployee {
-        Objects.requireNonNull(employees);
-    }
-
     @Override
     public Employee execute(String id, String name) {
         if (id == null || id.isBlank()) throw new IllegalArgumentException("Employee id is required");

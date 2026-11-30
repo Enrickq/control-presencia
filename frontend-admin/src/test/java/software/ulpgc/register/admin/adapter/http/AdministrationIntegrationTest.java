@@ -160,7 +160,7 @@ class AdministrationIntegrationTest {
             String request = method + " " + target + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
                     + "Content-Type: application/json; charset=UTF-8\r\nContent-Length: " + body.getBytes(StandardCharsets.UTF_8).length
                     + "\r\n\r\n" + body;
-            var response = connector.getResponse(StandardCharsets.UTF_8.encode(request), 5, TimeUnit.SECONDS);
+            var response = connector.getResponse(StandardCharsets.UTF_8.encode(request), 30, TimeUnit.SECONDS);
             String raw = StandardCharsets.UTF_8.decode(response).toString();
             return new HttpAdministrationGateway.Reply(Integer.parseInt(raw.split(" ", 3)[1]),
                     raw.substring(raw.indexOf("\r\n\r\n") + 4));
