@@ -20,16 +20,17 @@ class QueryPanelTest {
             var view = new QueryPanel();
             var query = DayQuery.parse("DEMO", "2026-11-20");
             view.begin(query);
-            var button = first(view, JButton.class);
+            var button = first(view.component(), JButton.class);
             assertThat(button.isEnabled()).isFalse();
             view.indicators(new DailyIndicators(480, 465, 10, 5, -15, "PRESENT", Optional.of(List.of("LATE_ARRIVAL"))));
             view.punches(List.of(new Punch(Instant.parse("2026-11-20T08:10:00Z"), "SALA", Punch.Type.IN)));
-            var table = first(view, JTable.class);
+            var table = first(view.component(), JTable.class);
             assertThat(table.getRowCount()).isEqualTo(1);
             assertThat(table.getValueAt(0, 0)).isEqualTo("2026-11-20 08:10:00");
             assertThat(table.getValueAt(0, 1)).isEqualTo("Entrada");
             assertThat(table.getValueAt(0, 2)).isEqualTo("SALA");
-            String text = components(view).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            assertThat(table.editCellAt(0, 0)).isFalse();
+            String text = components(view.component()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
                     .map(JTextArea::getText).reduce("", String::concat);
             assertThat(text).contains("Presente", "480", "465", "10", "-15", "Llegada con retraso");
             view.finish();
@@ -38,9 +39,9 @@ class QueryPanelTest {
             assertThat(table.getRowCount()).isZero();
             view.attendanceError("Sin horario");
             view.punches(List.of());
-            assertThat(components(view).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            assertThat(components(view.component()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
                     .map(JTextArea::getText)).contains("Sin horario", "Incidencias no disponibles.");
-            assertThat(components(view).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+            assertThat(components(view.component()).filter(JLabel.class::isInstance).map(JLabel.class::cast)
                     .map(JLabel::getText)).contains("Sin fichajes en las fechas consultadas.");
         });
     }

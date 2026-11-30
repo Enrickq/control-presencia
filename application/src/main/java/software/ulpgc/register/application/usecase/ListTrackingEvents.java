@@ -30,17 +30,10 @@ public record ListTrackingEvents(EventStore eventStore)
         Objects.requireNonNull(from);
         Objects.requireNonNull(through);
         if (through.isBefore(from)) throw new IllegalArgumentException("End date precedes start date");
-
-        if (employeeId == null || employeeId.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Employee id is required"
-            );
-        }
-
+        if (employeeId == null || employeeId.isBlank()) throw new IllegalArgumentException("Employee id is required");
         var events = from.equals(through) ? eventStore.read(from) : eventStore.read(from, through);
         return events.stream()
-                .filter(event ->
-                        event.employeeId().equals(employeeId))
+                .filter(event -> event.employeeId().equals(employeeId))
                 .sorted(Comparator.comparing(StoredTrackingEvent::ts))
                 .toList();
     }

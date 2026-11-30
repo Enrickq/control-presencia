@@ -55,27 +55,25 @@ public final class HttpPunchGateway implements PunchGateway, PresenceGateway, Au
     @Override
     public CompletableFuture<PunchReceipt> register(PunchData punch) {
         Objects.requireNonNull(punch);
-        String body;
         try {
-            body = mapper.writeValueAsString(punch);
+            return client.sendAsync(request(mapper.writeValueAsString(punch)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                    .exceptionally(error -> {
+                        throw new PunchException(UNAVAILABLE, "No se ha recibido una respuesta del servidor. " + UNCERTAIN, error);
+                    })
+                    .thenApply(response -> confirmedReceipt(response, punch));
         } catch (JsonProcessingException error) {
             return CompletableFuture.failedFuture(new PunchException(BAD_REQUEST,
                     "No se pudo preparar la petición. El fichaje no se ha enviado.", error));
         }
+    }
 
-        HttpRequest request = HttpRequest.newBuilder(endpoint)
+    private HttpRequest request(String body) {
+        return HttpRequest.newBuilder(endpoint)
                 .timeout(timeout)
                 .header("Content-Type", "application/json; charset=UTF-8")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
-
-        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .exceptionally(error -> {
-                    throw new PunchException(UNAVAILABLE,
-                            "No se ha recibido una respuesta del servidor. " + UNCERTAIN, error);
-                })
-                .thenApply(response -> confirmedReceipt(response, punch));
     }
 
     @Override

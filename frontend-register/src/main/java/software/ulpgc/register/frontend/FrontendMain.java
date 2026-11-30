@@ -51,7 +51,7 @@ public final class FrontendMain {
 
         JFrame frame = new JFrame("Control de Presencia · Registro");
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        frame.setContentPane(panel);
+        frame.setContentPane(panel.component());
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {

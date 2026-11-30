@@ -35,7 +35,7 @@ class AdminPanelTest {
         var panel = new AdminPanel[1];
         SwingUtilities.invokeAndWait(() -> {
             panel[0] = new AdminPanel(gateway);
-            var form = first(panel[0], JTabbedPane.class).getComponentAt(0);
+            var form = first(panel[0].component(), JTabbedPane.class).getComponentAt(0);
             var button = first(form, JButton.class);
             button.doClick();
             assertThat(gateway.employees).isZero();
@@ -49,9 +49,9 @@ class AdminPanelTest {
         });
         gateway.pending.completeExceptionally(new IllegalStateException("Conflicto de prueba"));
         SwingUtilities.invokeAndWait(() -> {
-            assertThat(first(panel[0], JButton.class).isEnabled()).isTrue();
+            assertThat(first(panel[0].component(), JButton.class).isEnabled()).isTrue();
             assertThat(panel[0].canClose()).isTrue();
-            assertThat(first(panel[0], JTextArea.class).getText()).isEqualTo("Conflicto de prueba");
+            assertThat(first(panel[0].component(), JTextArea.class).getText()).isEqualTo("Conflicto de prueba");
         });
     }
 
@@ -60,7 +60,7 @@ class AdminPanelTest {
         var panel = new AdminPanel[1];
         SwingUtilities.invokeAndWait(() -> {
             panel[0] = new AdminPanel(gateway);
-            var tabs = first(panel[0], JTabbedPane.class);
+            var tabs = first(panel[0].component(), JTabbedPane.class);
             tabs.setSelectedIndex(1);
             Component form = tabs.getSelectedComponent();
             text(form, "Código de horario").setText("H");
@@ -69,7 +69,7 @@ class AdminPanelTest {
             assertThat(gateway.schedule.slot()).isEqualTo(new Slot("08:00", "16:00"));
         });
         SwingUtilities.invokeAndWait(() -> {
-            var tabs = first(panel[0], JTabbedPane.class);
+            var tabs = first(panel[0].component(), JTabbedPane.class);
             tabs.setSelectedIndex(2);
             Component form = tabs.getSelectedComponent();
             text(form, "Código de empleado").setText("E");
@@ -87,7 +87,7 @@ class AdminPanelTest {
     @Test void rotatingShiftsAreReadWeekByWeekFromTheSlashSeparatedFields() throws Exception {
         var gateway = new Gateway();
         SwingUtilities.invokeAndWait(() -> {
-            var tabs = first(new AdminPanel(gateway), JTabbedPane.class);
+            var tabs = first(new AdminPanel(gateway).component(), JTabbedPane.class);
             Component form = tabs.getComponentAt(1);
             text(form, "Código de horario").setText("ROT");
             text(form, "Nombre del horario").setText("Enfermería");
@@ -106,7 +106,7 @@ class AdminPanelTest {
         var panel = new AdminPanel[1];
         SwingUtilities.invokeAndWait(() -> {
             panel[0] = new AdminPanel(gateway);
-            var tabs = first(panel[0], JTabbedPane.class);
+            var tabs = first(panel[0].component(), JTabbedPane.class);
             Component employees = tabs.getComponentAt(0);
             text(employees, "Código de empleado").setText("E");
             text(employees, "Nombre del empleado").setText("Nuevo");
@@ -114,17 +114,17 @@ class AdminPanelTest {
             assertThat(gateway.rename).isEqualTo(new Rename("E", "Nuevo"));
         });
         SwingUtilities.invokeAndWait(() -> {
-            Component assignments = first(panel[0], JTabbedPane.class).getComponentAt(2);
+            Component assignments = first(panel[0].component(), JTabbedPane.class).getComponentAt(2);
             text(assignments, "Código de empleado").setText("E");
             text(assignments, "Desde (AAAA-MM-DD)").setText("2026-11-23");
             text(assignments, "Hasta (AAAA-MM-DD)").setText("2026-11-25");
             button(assignments, "Acortar asignación").doClick();
             assertThat(gateway.end).isEqualTo(new EndAssignment("E", "2026-11-23", "2026-11-25"));
         });
-        SwingUtilities.invokeAndWait(() -> button(first(panel[0], JTabbedPane.class).getComponentAt(4), "Actualizar historial").doClick());
+        SwingUtilities.invokeAndWait(() -> button(first(panel[0].component(), JTabbedPane.class).getComponentAt(4), "Actualizar historial").doClick());
         SwingUtilities.invokeAndWait(() -> { });
         SwingUtilities.invokeAndWait(() -> {
-            JList<?> history = first(panel[0], JList.class);
+            JList<?> history = first(panel[0].component(), JList.class);
             assertThat(history.getModel().getSize()).isOne();
             assertThat(history.getModel().getElementAt(0).toString()).contains("EMPLOYEE E").contains("name=Nuevo");
         });
