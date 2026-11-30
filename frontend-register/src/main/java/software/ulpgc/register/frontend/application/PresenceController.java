@@ -4,7 +4,6 @@ import software.ulpgc.register.frontend.model.CurrentPresence;
 import software.ulpgc.register.frontend.port.PresenceGateway;
 import software.ulpgc.register.frontend.port.PunchException;
 
-import java.util.Objects;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 
@@ -19,9 +18,9 @@ public final class PresenceController {
     private final Executor ui;
 
     public PresenceController(PresenceGateway gateway, View view, Executor ui) {
-        this.gateway = Objects.requireNonNull(gateway);
-        this.view = Objects.requireNonNull(view);
-        this.ui = Objects.requireNonNull(ui);
+        this.gateway = gateway;
+        this.view = view;
+        this.ui = ui;
     }
 
     public void check(String employeeId) {

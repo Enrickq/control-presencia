@@ -21,12 +21,6 @@ public record ResolveDailySchedule(
         HolidayRepository holidays
 ) {
 
-    public ResolveDailySchedule {
-        Objects.requireNonNull(assignments);
-        Objects.requireNonNull(schedules);
-        Objects.requireNonNull(holidays);
-    }
-
     public record Resolution(
             ScheduleAssignment assignment,
             Schedule schedule

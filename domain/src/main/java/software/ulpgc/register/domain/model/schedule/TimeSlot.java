@@ -8,7 +8,6 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 public record TimeSlot(LocalTime start, LocalTime end) {
-
     public TimeSlot {
         Objects.requireNonNull(start);
         Objects.requireNonNull(end);

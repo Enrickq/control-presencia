@@ -10,20 +10,11 @@ import software.ulpgc.register.domain.rule.WorkDay;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 public record CalculateDailyAttendance(EventStore eventStore) implements DailyAttendanceQuery {
-
-    public CalculateDailyAttendance {
-        Objects.requireNonNull(eventStore);
-    }
-
     @Override
     public AttendanceSummary execute(String employeeId, LocalDate date, Schedule schedule, ScheduleAssignment assignment) {
-        Objects.requireNonNull(date);
-        Objects.requireNonNull(schedule);
-        Objects.requireNonNull(assignment);
         validateAssignment(employeeId, date, schedule, assignment);
         WorkDay workDay = WorkDay.of(date, eventsOf(employeeId, date));
         long expectedMinutes = schedule.expectedMinutesOn(date);

@@ -6,7 +6,6 @@ import software.ulpgc.register.frontend.model.PunchType;
 import software.ulpgc.register.frontend.port.PunchException;
 import software.ulpgc.register.frontend.port.PunchGateway;
 
-import java.util.Objects;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,9 +23,9 @@ public final class PunchController {
     private final AtomicBoolean busy = new AtomicBoolean();
 
     public PunchController(PunchGateway gateway, View view, Executor ui) {
-        this.gateway = Objects.requireNonNull(gateway);
-        this.view = Objects.requireNonNull(view);
-        this.ui = Objects.requireNonNull(ui);
+        this.gateway = gateway;
+        this.view = view;
+        this.ui = ui;
     }
 
     public boolean isBusy() {

@@ -8,21 +8,12 @@ import software.ulpgc.register.application.port.out.ScheduleAssignmentRepository
 import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.time.LocalDate;
-import java.util.Objects;
 
 public record AssignScheduleToEmployee(
         EmployeeRepository employees,
         ScheduleRepository schedules,
         ScheduleAssignmentRepository assignments
 ) implements AssignScheduleCommand {
-
-
-    public AssignScheduleToEmployee {
-        Objects.requireNonNull(employees);
-        Objects.requireNonNull(schedules);
-        Objects.requireNonNull(assignments);
-    }
-
     @Override
     public ScheduleAssignment execute(
             String employeeId,

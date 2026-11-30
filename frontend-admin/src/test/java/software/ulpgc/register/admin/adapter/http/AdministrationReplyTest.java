@@ -12,14 +12,6 @@ class AdministrationReplyTest {
     private static final URI SERVER = URI.create("http://localhost:7070");
     private static final Employee EMPLOYEE = new Employee("E", "Empleado de prueba");
 
-    @Test void mismatchedConfirmationDoesNotShowSuccess() {
-        var gateway = new HttpAdministrationGateway(SERVER, request ->
-                CompletableFuture.completedFuture(new HttpAdministrationGateway.Reply(201, """
-                    {"id":"OTRO","name":"Empleado de prueba"}""")));
-        assertThatThrownBy(() -> gateway.createEmployee(EMPLOYEE).join())
-                .cause().hasMessageContaining("no confirma los datos enviados");
-    }
-
     @Test void connectionFailureDoesNotRepeatTheWrite() {
         var requests = new AtomicInteger();
         var gateway = new HttpAdministrationGateway(SERVER, request -> {

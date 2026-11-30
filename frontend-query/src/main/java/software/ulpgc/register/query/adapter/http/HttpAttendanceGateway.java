@@ -29,22 +29,18 @@ public final class HttpAttendanceGateway implements AttendanceGateway {
     }
 
     HttpAttendanceGateway(URI base, Function<HttpRequest, CompletableFuture<Reply>> exchange) {
-        if (!("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
-                || base.getHost() == null || base.getUserInfo() != null || base.getRawQuery() != null
-                || base.getRawFragment() != null || base.getPort() == 0 || base.getPort() > 65535)
-            throw new IllegalArgumentException("Introduce una URL base HTTP o HTTPS válida.");
         this.api = URI.create(base.toASCIIString().replaceAll("/+$", "") + "/api/v1/");
         this.exchange = exchange;
     }
 
     @Override
     public CompletableFuture<DailyIndicators> attendance(DayQuery query) {
-        return get("attendance", query, query.date()).thenApply(body -> json.indicators(body, query));
+        return get("attendance", query, query.date()).thenApply(json::indicators);
     }
 
     @Override
     public CompletableFuture<List<Punch>> punches(DayQuery query, LocalDate through) {
-        return get("punches", query, through).thenApply(body -> json.punches(body, query, through));
+        return get("punches", query, through).thenApply(json::punches);
     }
 
     private CompletableFuture<String> get(String resource, DayQuery query, LocalDate through) {

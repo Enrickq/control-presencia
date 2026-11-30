@@ -14,13 +14,6 @@ public record GetDailyAttendance(
         ResolveDailySchedule resolver,
         DailyAttendanceQuery calculator
 ) implements AttendanceReportQuery {
-
-    public GetDailyAttendance {
-        Objects.requireNonNull(employees);
-        Objects.requireNonNull(resolver);
-        Objects.requireNonNull(calculator);
-    }
-
     @Override
     public AttendanceSummary execute(
             String employeeId,

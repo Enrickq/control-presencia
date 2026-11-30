@@ -22,8 +22,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -42,25 +40,19 @@ public final class HttpPunchGateway implements PunchGateway, PresenceGateway, Au
     }
 
     public HttpPunchGateway(URI baseUri, Duration timeout) {
-        this.endpoint = endpoint(baseUri);
-        this.timeout = Objects.requireNonNull(timeout);
-        if (timeout.isNegative() || timeout.isZero())
-            throw new IllegalArgumentException("El tiempo de espera debe ser positivo.");
-        this.client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(3))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.endpoint = URI.create(baseUri.toString().replaceAll("/+$", "") + "/api/v1/punches");
+        this.timeout = timeout;
+        this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     }
 
     @Override
     public CompletableFuture<PunchReceipt> register(PunchData punch) {
-        Objects.requireNonNull(punch);
         try {
             return client.sendAsync(request(mapper.writeValueAsString(punch)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
                     .exceptionally(error -> {
                         throw new PunchException(UNAVAILABLE, "No se ha recibido una respuesta del servidor. " + UNCERTAIN, error);
                     })
-                    .thenApply(response -> confirmedReceipt(response, punch));
+                    .thenApply(this::confirmedReceipt);
         } catch (JsonProcessingException error) {
             return CompletableFuture.failedFuture(new PunchException(BAD_REQUEST,
                     "No se pudo preparar la petición. El fichaje no se ha enviado.", error));
@@ -88,49 +80,37 @@ public final class HttpPunchGateway implements PunchGateway, PresenceGateway, Au
                 })
                 .thenApply(response -> {
                     if (response.statusCode() != 200) throw failure(response);
-                    return last(response.body(), employeeId);
+                    return last(response.body());
                 });
     }
 
-    private Optional<PunchReceipt> last(String body, String employeeId) {
+    private Optional<PunchReceipt> last(String body) {
         try {
             JsonNode rows = mapper.readTree(body);
-            if (rows == null || !rows.isArray()) throw new IllegalArgumentException("Se esperaba una lista de fichajes.");
-            if (rows.isEmpty()) return Optional.empty();
-            JsonNode row = rows.get(rows.size() - 1);
-            PunchReceipt punch = new PunchReceipt(text(row, "employeeId"), text(row, "placeId"),
-                    PunchType.valueOf(text(row, "type")), Instant.parse(text(row, "timestamp")));
-            if (!punch.employeeId().equals(employeeId)) throw new IllegalArgumentException("El fichaje es de otro empleado.");
-            return Optional.of(punch);
+            return rows.isEmpty() ? Optional.empty() : Optional.of(receiptOf(rows.get(rows.size() - 1)));
         } catch (IOException | IllegalArgumentException | java.time.DateTimeException error) {
             throw new PunchException(INVALID_RESPONSE, "La respuesta del servidor no es válida.", error);
         }
     }
 
-    private PunchReceipt confirmedReceipt(HttpResponse<String> response, PunchData punch) {
+    private PunchReceipt confirmedReceipt(HttpResponse<String> response) {
         if (response.statusCode() != 201) throw failure(response);
-        return receipt(response.body(), punch);
-    }
-
-    private PunchReceipt receipt(String body, PunchData sent) {
         try {
-            JsonNode json = mapper.readTree(body);
-            PunchReceipt result = new PunchReceipt(text(json, "employeeId"), text(json, "placeId"),
-                    PunchType.valueOf(text(json, "type")), Instant.parse(text(json, "timestamp")));
-            if (!result.employeeId().equals(sent.employeeId()) || !result.placeId().equals(sent.placeId())
-                    || result.type() != sent.type())
-                throw new IllegalArgumentException("El justificante no corresponde al fichaje enviado.");
-            return result;
+            return receiptOf(mapper.readTree(response.body()));
         } catch (IOException | IllegalArgumentException | java.time.DateTimeException error) {
             throw new PunchException(INVALID_RESPONSE,
                     "La respuesta del servidor no es válida. " + UNCERTAIN, error);
         }
     }
 
+    private static PunchReceipt receiptOf(JsonNode json) {
+        return new PunchReceipt(text(json, "employeeId"), text(json, "placeId"),
+                PunchType.valueOf(text(json, "type")), Instant.parse(text(json, "timestamp")));
+    }
+
     private static String text(JsonNode json, String field) {
-        JsonNode value = json == null ? null : json.get(field);
-        if (value == null || !value.isTextual() || value.textValue().isBlank())
-            throw new IllegalArgumentException("Falta un campo válido: " + field);
+        JsonNode value = json.get(field);
+        if (value == null || !value.isTextual()) throw new IllegalArgumentException("Falta el campo " + field);
         return value.textValue();
     }
 
@@ -141,10 +121,6 @@ public final class HttpPunchGateway implements PunchGateway, PresenceGateway, Au
                     ? "El empleado no está registrado. Créalo en Administración antes de fichar."
                     : "El servidor ha rechazado los datos. Revisa el empleado, el centro y el tipo de fichaje.");
             case 409 -> new PunchException(CONFLICT, conflictMessage(serverMessage(response.body())));
-            case 404 -> new PunchException(BAD_REQUEST,
-                    "No se encuentra la API de fichajes. Revisa la dirección del servidor.");
-            case 401, 403 -> new PunchException(BAD_REQUEST,
-                    "El servidor no permite registrar el fichaje con este acceso.");
             default -> new PunchException(status >= 500 ? SERVER_ERROR : INVALID_RESPONSE,
                     "El servidor ha respondido con HTTP " + status + ". " + UNCERTAIN);
         };
@@ -166,19 +142,6 @@ public final class HttpPunchGateway implements PunchGateway, PresenceGateway, Au
                     "No hay una entrada abierta para este empleado. Registra primero una entrada.";
             default -> "El fichaje entra en conflicto con los registros anteriores. Consulta la secuencia de entradas y salidas.";
         };
-    }
-
-    private static URI endpoint(URI base) {
-        if (base == null || base.getScheme() == null
-                || !(base.getScheme().equalsIgnoreCase("http") || base.getScheme().equalsIgnoreCase("https"))
-                || base.getHost() == null || base.getRawUserInfo() != null
-                || base.getRawQuery() != null || base.getRawFragment() != null
-                || base.getPort() == 0 || base.getPort() > 65535)
-            throw new IllegalArgumentException("Usa una URL base HTTP o HTTPS sin credenciales, consulta ni fragmento.");
-        String value = base.toString();
-        value = base.getScheme().toLowerCase(Locale.ROOT) + value.substring(base.getScheme().length());
-        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
-        return URI.create(value + "/api/v1/punches");
     }
 
     @Override

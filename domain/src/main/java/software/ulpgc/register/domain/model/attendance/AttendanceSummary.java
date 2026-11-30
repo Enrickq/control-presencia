@@ -14,7 +14,6 @@ public record AttendanceSummary(
         long earlyMinutes,
         AttendanceStatus status
 ) {
-
     public AttendanceSummary {
         if (employeeId == null || employeeId.isBlank()) {
             throw new IllegalArgumentException(

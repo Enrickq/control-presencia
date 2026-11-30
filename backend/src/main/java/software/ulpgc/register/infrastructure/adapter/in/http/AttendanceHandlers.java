@@ -9,18 +9,12 @@ import software.ulpgc.register.domain.model.attendance.AttendanceIncident;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
 public record AttendanceHandlers(
         AttendanceReportQuery reports
 ) implements RouteGroup {
-
-    public AttendanceHandlers {
-        Objects.requireNonNull(reports);
-    }
-
     @Override
     public void addTo(RoutesConfig routes) {
         routes.get("/api/v1/attendance", this::getDaily);

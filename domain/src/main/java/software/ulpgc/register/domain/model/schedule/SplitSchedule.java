@@ -14,7 +14,6 @@ public record SplitSchedule(
         List<TimeSlot> slots,
         Set<DayOfWeek> workingDays
 ) implements Schedule {
-
     public SplitSchedule {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException(
@@ -71,8 +70,6 @@ public record SplitSchedule(
 
     @Override
     public List<TimeSlot> slotsOn(LocalDate date) {
-        Objects.requireNonNull(date);
-
         return workingDays.contains(date.getDayOfWeek())
                 ? slots
                 : List.of();
