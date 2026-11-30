@@ -6,16 +6,18 @@ import java.awt.*;
 import java.time.DayOfWeek;
 import java.time.format.TextStyle;
 import java.util.*;
+import java.util.List;
 
 final class ScheduleEditor extends JPanel {
     private static final Locale SPANISH = Locale.forLanguageTag("es");
     private final JTextField id = new JTextField(14);
     private final JTextField name = new JTextField(24);
-    private final JComboBox<String> type = new JComboBox<>(new String[]{"Continuo", "Partido", "Por turnos", "Guardia presencial", "Guardia localizada"});
+    private final JComboBox<String> type = new JComboBox<>(new String[]{"Continuo", "Partido", "Por turnos", "Guardia presencial", "Guardia localizada", "Turnos rotatorios"});
     private final JTextField continuous = new JTextField("08:00-16:00");
     private final JTextField split = new JTextField("08:00-12:00, 13:00-17:00");
     private final Map<DayOfWeek, JCheckBox> days = new EnumMap<>(DayOfWeek.class);
     private final Map<DayOfWeek, JTextField> shifts = new EnumMap<>(DayOfWeek.class);
+    private final JTextField cycleStart = new JTextField();
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
 
@@ -55,13 +57,15 @@ final class ScheduleEditor extends JPanel {
 
     private JPanel shiftCard() {
         Fields weekly = new Fields();
+        weekly.row("Inicio del ciclo (lunes, solo rotatorios)", cycleStart);
         for (DayOfWeek day : DayOfWeek.values()) {
             JTextField shift = new JTextField();
             shifts.put(day, shift);
             weekly.row(day.getDisplayName(TextStyle.FULL, SPANISH), shift);
         }
         JPanel turnos = new JPanel(new BorderLayout());
-        turnos.add(new JLabel("Un tramo por día (08:00-16:00). Deja en blanco los días libres."), BorderLayout.NORTH);
+        turnos.add(new JLabel("<html>Un tramo por día (08:00-16:00). Deja en blanco los días libres.<br>"
+                + "En turnos rotatorios separa cada semana con «/»: 06:00-14:00 / 22:00-06:00 /  (vacío = semana libre).</html>"), BorderLayout.NORTH);
         turnos.add(weekly, BorderLayout.CENTER);
         return turnos;
     }
@@ -75,7 +79,8 @@ final class ScheduleEditor extends JPanel {
                     Arrays.stream(split.getText().split(",", -1)).map(Slot::parse).toList(), working);
             case 2 -> Schedule.shift(id.getText(), name.getText(), weeklySlots());
             case 3 -> Schedule.onSiteDuty(id.getText(), name.getText(), weeklySlots());
-            default -> Schedule.onCallDuty(id.getText(), name.getText(), weeklySlots());
+            case 4 -> Schedule.onCallDuty(id.getText(), name.getText(), weeklySlots());
+            default -> Schedule.rotating(id.getText(), name.getText(), cycleStart.getText(), rotationWeeks());
         };
     }
 
@@ -85,5 +90,17 @@ final class ScheduleEditor extends JPanel {
             if (!field.getText().isBlank()) weekly.put(day, Slot.parse(field.getText()));
         });
         return weekly;
+    }
+
+    private List<Map<DayOfWeek, Slot>> rotationWeeks() {
+        int count = shifts.values().stream().mapToInt(field -> field.getText().split("/", -1).length).max().orElse(1);
+        List<Map<DayOfWeek, Slot>> weeks = new ArrayList<>();
+        for (int week = 0; week < count; week++) weeks.add(new EnumMap<>(DayOfWeek.class));
+        shifts.forEach((day, field) -> {
+            String[] parts = field.getText().split("/", -1);
+            for (int week = 0; week < parts.length; week++)
+                if (!parts[week].isBlank()) weeks.get(week).put(day, Slot.parse(parts[week]));
+        });
+        return weeks;
     }
 }

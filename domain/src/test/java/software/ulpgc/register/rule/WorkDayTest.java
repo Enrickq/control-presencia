@@ -31,6 +31,24 @@ class WorkDayTest {
     }
 
     @Test
+    void measuresAnEarlyDepartureAgainstTheEndOfEachSlot() {
+        TimeSlot morning = new TimeSlot(LocalTime.of(9, 0), LocalTime.of(13, 0));
+        TimeSlot evening = new TimeSlot(LocalTime.of(17, 0), LocalTime.of(21, 0));
+        WorkDay day = WorkDay.of(DAY, List.of(
+                event("2026-11-20T09:00:00Z", TrackingType.In), event("2026-11-20T12:40:00Z", TrackingType.Out),
+                event("2026-11-20T17:00:00Z", TrackingType.In), event("2026-11-20T21:00:00Z", TrackingType.Out)));
+
+        assertThat(day.earlyMinutes(DAY, List.of(morning, evening))).isEqualTo(20);
+    }
+
+    @Test
+    void anOpenEntryIsNotCountedAsAnEarlyDeparture() {
+        WorkDay day = WorkDay.of(DAY, List.of(event("2026-11-20T08:00:00Z", TrackingType.In)));
+
+        assertThat(day.earlyMinutes(DAY, List.of(OFFICE))).isZero();
+    }
+
+    @Test
     void marksOpenEntryAsIncomplete() {
         WorkDay day = WorkDay.of(DAY, List.of(event("2026-11-20T08:00:00Z", TrackingType.In)));
 

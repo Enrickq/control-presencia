@@ -30,7 +30,8 @@ final class AttendanceJson {
             incidents = Optional.of(codes);
         }
         return new DailyIndicators(minutes(row, "expectedMinutes"), minutes(row, "workedMinutes"),
-                minutes(row, "lateMinutes"), number(row, "balanceMinutes"), text(row, "status"), incidents);
+                minutes(row, "lateMinutes"),
+                row.has("earlyMinutes") ? minutes(row, "earlyMinutes") : 0, number(row, "balanceMinutes"), text(row, "status"), incidents);
     }
 
     List<Punch> punches(String body, DayQuery query, LocalDate through) {

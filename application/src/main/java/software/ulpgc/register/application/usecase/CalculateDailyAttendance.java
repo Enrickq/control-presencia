@@ -33,6 +33,7 @@ public record CalculateDailyAttendance(EventStore eventStore) implements DailyAt
                 expectedMinutes,
                 workDay.workedMinutes(),
                 workDay.lateMinutes(date, schedule.slotsOn(date)),
+                workDay.earlyMinutes(date, schedule.slotsOn(date)),
                 workDay.statusFor(expectedMinutes)
         );
     }

@@ -46,7 +46,7 @@ class QueryControllerTest {
     @Test
     void keepsIndicatorsWhenPunchesFail() throws Exception {
         SwingUtilities.invokeAndWait(() -> controller.search("DEMO", "2026-11-20"));
-        gateway.attendance.complete(new DailyIndicators(0, 0, 0, 0, "OFF", Optional.of(List.of())));
+        gateway.attendance.complete(new DailyIndicators(0, 0, 0, 0, 0, "OFF", Optional.of(List.of())));
         gateway.punches.completeExceptionally(new QueryException("Fichajes no disponibles"));
         assertThat(view.finished.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(view.events).containsExactly("inicio DEMO", "indicadores", "Fichajes no disponibles", "fin");
