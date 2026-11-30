@@ -1,6 +1,8 @@
 package software.ulpgc.register.frontend.adapter.swing;
 
+import software.ulpgc.register.frontend.application.PresenceController;
 import software.ulpgc.register.frontend.application.PunchController;
+import software.ulpgc.register.frontend.model.CurrentPresence;
 import software.ulpgc.register.frontend.model.PunchReceipt;
 import software.ulpgc.register.frontend.model.PunchType;
 
@@ -14,7 +16,7 @@ import java.util.List;
 import static software.ulpgc.register.frontend.adapter.swing.PunchStyle.*;
 import software.ulpgc.register.frontend.adapter.swing.PunchSection.Input;
 
-public final class PunchPanel extends JPanel implements PunchController.View {
+public final class PunchPanel extends JPanel implements PunchController.View, PresenceController.View {
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
 
@@ -24,6 +26,7 @@ public final class PunchPanel extends JPanel implements PunchController.View {
     private final JTextField placeName = field("placeName");
     private final JButton entry = button("Registrar entrada", "entry", GREEN);
     private final JButton exit = button("Registrar salida", "exit", NAVY);
+    private final JButton presence = button("Ver estado actual", "presence", MUTED);
     private final JTextArea status = new JTextArea(5, 40);
 
     public PunchPanel() {
@@ -57,10 +60,11 @@ public final class PunchPanel extends JPanel implements PunchController.View {
     }
 
     private JPanel actions() {
-        JPanel actions = new JPanel(new GridLayout(1, 2, 12, 0));
+        JPanel actions = new JPanel(new GridLayout(1, 3, 12, 0));
         actions.setOpaque(false);
         actions.add(entry);
         actions.add(exit);
+        actions.add(presence);
         actions.setAlignmentX(Component.LEFT_ALIGNMENT);
         return actions;
     }
@@ -96,6 +100,17 @@ public final class PunchPanel extends JPanel implements PunchController.View {
         exit.addActionListener(event -> submit(controller, PunchType.OUT));
     }
 
+    public void bind(PresenceController controller) {
+        presence.addActionListener(event -> controller.check(employeeId.getText()));
+    }
+
+    @Override
+    public void showPresence(CurrentPresence current) {
+        status.setForeground(current.inside() ? GREEN : NAVY);
+        status.setText(current.describe());
+        status.setCaretPosition(0);
+    }
+
     private void submit(PunchController controller, PunchType type) {
         controller.submit(employeeId.getText(), employeeName.getText(),
                 placeId.getText(), placeName.getText(), type);
@@ -103,7 +118,7 @@ public final class PunchPanel extends JPanel implements PunchController.View {
 
     @Override
     public void setBusy(boolean busy) {
-        List.of(employeeId, employeeName, placeId, placeName, entry, exit)
+        List.of(employeeId, employeeName, placeId, placeName, entry, exit, presence)
                 .forEach(component -> component.setEnabled(!busy));
         if (busy) {
             status.setForeground(MUTED);

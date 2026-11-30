@@ -60,7 +60,7 @@ Las tres se conectan a `http://localhost:7070`. Otra dirección se indica como a
 
 ### Datos iniciales
 
-El backend arranca vacío. El recorrido mínimo es: en **Administración** crear un empleado, un horario y una asignación; en **Registro** fichar una entrada y una salida; en **Consulta** buscar el empleado y la fecha.
+El backend arranca vacío. El recorrido mínimo es: en **Administración** crear un empleado, un horario y una asignación; en **Registro** fichar una entrada y una salida («Ver estado actual» dice si el empleado está dentro o fuera y desde cuándo); en **Consulta** buscar el empleado y la fecha.
 
 ## 4. Arquitectura del sistema
 
@@ -92,7 +92,7 @@ Arquitectura hexagonal en módulos Maven. Las dependencias apuntan siempre hacia
 | Módulo | Paquete | Contenido |
 |---|---|---|
 | `domain` | `domain.model` | `Employee`, `TrackingEvent`, `StoredTrackingEvent`, `TrackingType`, `Place` |
-| | `domain.model.schedule` | `Schedule` (interfaz), `ContinuousSchedule`, `SplitSchedule`, `ShiftSchedule`, `DutySchedule`, `DutyMode`, `TimeSlot`, `ScheduleAssignment`, `HolidayAwareSchedule` |
+| | `domain.model.schedule` | `Schedule` (interfaz), `ContinuousSchedule`, `SplitSchedule`, `ShiftSchedule`, `DutySchedule`, `DutyMode`, `RotatingSchedule`, `TimeSlot`, `ScheduleAssignment`, `HolidayAwareSchedule` |
 | | `domain.model.attendance` | `AttendanceSummary`, `AttendanceStatus`, `AttendanceIncident` |
 | | `domain.model.calendar` | `Holiday` |
 | | `domain.model.audit` | `ChangeRecord`, `ChangeSubject`, `ChangeType` |
@@ -136,15 +136,18 @@ El dominio no sabe nada de JSON. Todos los ficheros son de solo adición: un fic
 
 ## 7. Tipos de horario
 
-Todos implementan `Schedule`, con `slotsOn(LocalDate)` (jornada que se exige) y `availabilityOn(LocalDate)` (cuándo debe estar disponible). Las clases de cálculo no saben qué tipo concreto tienen delante.
+Todos implementan `Schedule`, con `slotsOn(LocalDate)` (jornada que se exige); las guardias añaden `availabilityOn(LocalDate)` (cuándo debe estar disponible). Las clases de cálculo no saben qué tipo concreto tienen delante.
 
 | Tipo | Clase | Ejemplo | Previstos |
 |---|---|---|---|
 | Continuo | `ContinuousSchedule` | Oficina, L-V 08:00-16:00 | 480 min |
 | Partido | `SplitSchedule` | Restaurante, 10:00-14:00 y 18:00-22:00 | 480 min |
 | Por turnos | `ShiftSchedule` | Hospital, lunes 22:00-06:00 | 480 min, atribuidos al lunes |
+| Turnos rotatorios | `RotatingSchedule` | Enfermería: semana 1 de mañana (06:00-14:00), semana 2 de noche (22:00-06:00), semana 3 libre, y vuelta a empezar | 480 min los días con turno |
 | Guardia presencial | `DutySchedule` + `ON_SITE` | Urgencias, sábado 08:00-20:00 | 720 min |
 | Guardia localizada | `DutySchedule` + `ON_CALL` | Mantenimiento, domingo 00:00-23:59 | 0 min (solo disponibilidad) |
+
+`RotatingSchedule` guarda el lunes en que empieza el ciclo y una lista de semanas; para cada fecha calcula cuántas semanas han pasado y usa la que toca (`weekOf`). En **Administración** se elige «Turnos rotatorios», se indica el inicio del ciclo y en cada día se separan las semanas con `/`: `06:00-14:00 / 22:00-06:00 /` (el hueco final es la semana libre).
 
 Un turno que cruza la medianoche (`22:00-06:00`) termina al día siguiente: `TimeSlot.endOn(date)` lo resuelve, y el fichaje de salida del martes se empareja con la entrada del lunes.
 
@@ -176,9 +179,9 @@ En **Administración**, la pestaña Empleados tiene **Cambiar nombre** y la de A
 | `UNSCHEDULED` | Hay trabajo en un día sin jornada prevista |
 | `INCOMPLETE` | Queda una entrada sin salida |
 
-Incidencias: `LATE_ARRIVAL`, `ABSENCE`, `INCOMPLETE_PUNCHES`, `UNSCHEDULED_WORK`.
+Incidencias: `LATE_ARRIVAL` (entrada después del inicio del tramo), `EARLY_DEPARTURE` (salida antes del final del tramo), `ABSENCE`, `INCOMPLETE_PUNCHES`, `UNSCHEDULED_WORK`. `WorkDay.lateMinutes` y `WorkDay.earlyMinutes` miden cada tramo por separado, así un horario partido detecta una salida temprana a mediodía.
 
-Ejemplo verificado: jornada de 08:00 a 16:00, entrada 08:10 y salida 15:55. El resultado es 480 previstos, 465 trabajados, 10 de retraso, balance −15, `PRESENT` con `LATE_ARRIVAL`.
+Ejemplo verificado: jornada de 08:00 a 16:00, entrada 08:10 y salida 15:55. El resultado es 480 previstos, 465 trabajados, 10 de retraso, 5 de salida anticipada, balance −15, `PRESENT` con `LATE_ARRIVAL` y `EARLY_DEPARTURE`.
 
 ## 9. Contrato HTTP
 
@@ -223,6 +226,9 @@ POST /schedules
 
 {"type":"DUTY","id":"GU","name":"Mantenimiento","mode":"ON_CALL","weeklySlots":{"SUNDAY":{"start":"00:00","end":"23:59"}}}
 
+{"type":"ROTATING","id":"ROT","name":"Enfermería","cycleStart":"2026-11-02",
+ "weeks":[{"MONDAY":{"start":"06:00","end":"14:00"}},{"MONDAY":{"start":"22:00","end":"06:00"}},{}]}
+
 POST /assignments
 {"employeeId":"E1","scheduleId":"OF","validFrom":"2026-11-16","validThrough":"2026-11-30"}
 
@@ -234,7 +240,7 @@ Respuesta de asistencia:
 
 ```json
 {"employeeId":"E1","date":"2026-11-20","expectedMinutes":480,"workedMinutes":465,"lateMinutes":10,
- "balanceMinutes":-15,"status":"PRESENT","incidents":["LATE_ARRIVAL"]}
+ "earlyMinutes":5,"balanceMinutes":-15,"status":"PRESENT","incidents":["LATE_ARRIVAL","EARLY_DEPARTURE"]}
 ```
 
 ### Errores
@@ -277,7 +283,7 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta 238 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 248 pruebas con JUnit 5 y AssertJ:
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).
@@ -294,4 +300,4 @@ Comprobación manual: con Docker Compose se registró un empleado, un horario y 
 - Se puede cambiar el nombre de un empleado y acortar una asignación, y todo queda en el historial. No se borran registros ni se cambian horarios ya creados: para eso se crea uno nuevo y se asigna.
 - Los ficheros no ofrecen transacciones entre repositorios ni control de concurrencia entre varios backend sobre los mismos datos.
 - Si la red falla durante un fichaje, el cliente no reenvía automáticamente. Antes de repetir hay que consultar el historial.
-- No hay rotaciones de varias semanas, permisos ni ausencias justificadas.
+- No hay permisos ni ausencias justificadas.

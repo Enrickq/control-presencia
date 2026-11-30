@@ -22,7 +22,7 @@ class QueryPanelTest {
             view.begin(query);
             var button = first(view, JButton.class);
             assertThat(button.isEnabled()).isFalse();
-            view.indicators(new DailyIndicators(480, 465, 10, -15, "PRESENT", Optional.of(List.of("LATE_ARRIVAL"))));
+            view.indicators(new DailyIndicators(480, 465, 10, 5, -15, "PRESENT", Optional.of(List.of("LATE_ARRIVAL"))));
             view.punches(List.of(new Punch(Instant.parse("2026-11-20T08:10:00Z"), "SALA", Punch.Type.IN)));
             var table = first(view, JTable.class);
             assertThat(table.getRowCount()).isEqualTo(1);

@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import software.ulpgc.register.application.usecase.RegisterEmployee;
 import software.ulpgc.register.frontend.adapter.http.HttpPunchGateway;
+import software.ulpgc.register.frontend.model.CurrentPresence;
 import software.ulpgc.register.frontend.model.PunchData;
 import software.ulpgc.register.frontend.model.PunchReceipt;
 import software.ulpgc.register.frontend.model.PunchType;
@@ -61,6 +62,19 @@ class PunchIntegrationTest {
     void tearDown() {
         if (server != null) server.stop();
         if (http != null) http.close();
+    }
+
+    @Test
+    void currentPresenceFollowsTheLastPunchOfTheEmployee() throws Exception {
+        try (var gateway = new HttpPunchGateway(baseUri())) {
+            assertThat(gateway.lastPunch(EMPLOYEE_ID).get(5, SECONDS)).isEmpty();
+            gateway.register(punch(PunchType.IN)).get(5, SECONDS);
+            var inside = new CurrentPresence(EMPLOYEE_ID, gateway.lastPunch(EMPLOYEE_ID).get(5, SECONDS));
+            assertThat(inside.inside()).isTrue();
+            assertThat(inside.describe()).contains("Dentro del centro CENTRO-01");
+            gateway.register(punch(PunchType.OUT)).get(5, SECONDS);
+            assertThat(new CurrentPresence(EMPLOYEE_ID, gateway.lastPunch(EMPLOYEE_ID).get(5, SECONDS)).inside()).isFalse();
+        }
     }
 
     @Test

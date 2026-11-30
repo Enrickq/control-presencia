@@ -34,7 +34,7 @@ public record AttendanceHandlers(
 
     private static AttendanceResponse response(AttendanceSummary summary) {
         return new AttendanceResponse(summary.employeeId(), summary.date().toString(), summary.expectedMinutes(),
-                summary.workedMinutes(), summary.lateMinutes(), summary.balanceMinutes(),
+                summary.workedMinutes(), summary.lateMinutes(), summary.earlyMinutes(), summary.balanceMinutes(),
                 summary.status().name(), summary.incidents());
     }
 
@@ -44,6 +44,7 @@ public record AttendanceHandlers(
             long expectedMinutes,
             long workedMinutes,
             long lateMinutes,
+            long earlyMinutes,
             long balanceMinutes,
             String status,
             List<AttendanceIncident> incidents

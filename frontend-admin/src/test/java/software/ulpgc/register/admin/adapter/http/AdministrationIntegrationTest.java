@@ -80,6 +80,19 @@ class AdministrationIntegrationTest {
         assertThat(get("schedules/T").path("weeklySlots").path("FRIDAY").path("end").asText()).isEqualTo("06:00");
     }
 
+    @Test void rotatingShiftsChangeEveryWeekAndSurviveTheRoundTrip() throws Exception {
+        var morning = Map.of(DayOfWeek.MONDAY, Slot.parse("06:00-14:00"));
+        var night = Map.of(DayOfWeek.MONDAY, Slot.parse("22:00-06:00"));
+        gateway.createSchedule(Schedule.rotating("ROT", "Enfermería", "2026-11-02", List.of(morning, night))).join();
+        gateway.createEmployee(new Employee("ENF-1", "Enfermera ficticia")).join();
+        gateway.assign(new Assignment("ENF-1", "ROT", "2026-11-02", "2026-11-30")).join();
+        assertThat(get("schedules/ROT").path("weeks").size()).isEqualTo(2);
+        assertThat(get("attendance?employeeId=ENF-1&date=2026-11-09").path("expectedMinutes").asInt()).isEqualTo(480);
+        assertThat(get("attendance?employeeId=ENF-1&date=2026-11-10").path("expectedMinutes").asInt()).isZero();
+        assertThatThrownBy(() -> Schedule.rotating("R", "R", "2026-11-03", List.of(morning, night)))
+                .hasMessageContaining("lunes");
+    }
+
     @Test void dutySchedulesKeepTheirModeAndOnlyOnSiteDutyExpectsPresence() throws Exception {
         var nights = Map.of(DayOfWeek.WEDNESDAY, Slot.parse("20:00-08:00"));
         gateway.createSchedule(Schedule.onSiteDuty("GP", "Guardia presencial", nights)).join();
