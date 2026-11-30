@@ -27,31 +27,15 @@ public record AttendanceHandlers(
     }
 
     public void getDaily(Context ctx) {
-        String employeeId = required(
-                ctx.queryParam("employeeId"),
-                "employeeId"
-        );
+        String employeeId = required(ctx.queryParam("employeeId"), "employeeId");
+        LocalDate date = LocalDate.parse(required(ctx.queryParam("date"), "date"));
+        ctx.json(response(reports.execute(employeeId, date)));
+    }
 
-        String dateText = required(
-                ctx.queryParam("date"),
-                "date"
-        );
-
-        LocalDate date = LocalDate.parse(dateText);
-
-        AttendanceSummary summary =
-                reports.execute(employeeId, date);
-
-        ctx.json(new AttendanceResponse(
-                summary.employeeId(),
-                summary.date().toString(),
-                summary.expectedMinutes(),
-                summary.workedMinutes(),
-                summary.lateMinutes(),
-                summary.balanceMinutes(),
-                summary.status().name(),
-                summary.incidents()
-        ));
+    private static AttendanceResponse response(AttendanceSummary summary) {
+        return new AttendanceResponse(summary.employeeId(), summary.date().toString(), summary.expectedMinutes(),
+                summary.workedMinutes(), summary.lateMinutes(), summary.balanceMinutes(),
+                summary.status().name(), summary.incidents());
     }
 
     private record AttendanceResponse(

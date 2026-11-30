@@ -29,57 +29,30 @@ public final class JsonlFile {
 
     public synchronized void append(ObjectNode value) {
         Objects.requireNonNull(value);
-
         try {
-            Files.createDirectories(
-                    path.toAbsolutePath().getParent()
-            );
-
-            Files.writeString(
-                    path,
-                    mapper.writeValueAsString(value) + "\n",
-                    StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.APPEND
-            );
+            Files.createDirectories(path.toAbsolutePath().getParent());
+            Files.writeString(path, mapper.writeValueAsString(value) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Cannot persist data in " + path, e
-            );
+            throw new IllegalStateException("Cannot persist data in " + path, e);
         }
     }
 
     public synchronized List<JsonNode> readAll() {
-        if (Files.notExists(path)) {
-            return List.of();
-        }
-
+        if (Files.notExists(path)) return List.of();
         try {
             List<JsonNode> result = new ArrayList<>();
-
-            for (String line : Files.readAllLines(
-                    path, StandardCharsets.UTF_8
-            )) {
-                if (line.isBlank()) {
-                    continue;
-                }
-
-                JsonNode node = mapper.readTree(line);
-
-                if (node == null || !node.isObject()) {
-                    throw new IllegalStateException(
-                            "Invalid JSONL record in " + path
-                    );
-                }
-
-                result.add(node);
-            }
-
+            for (String line : Files.readAllLines(path, StandardCharsets.UTF_8))
+                if (!line.isBlank()) result.add(record(line));
             return List.copyOf(result);
         } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Cannot read data from " + path, e
-            );
+            throw new IllegalStateException("Cannot read data from " + path, e);
         }
+    }
+
+    private JsonNode record(String line) throws IOException {
+        JsonNode node = mapper.readTree(line);
+        if (node == null || !node.isObject()) throw new IllegalStateException("Invalid JSONL record in " + path);
+        return node;
     }
 }
