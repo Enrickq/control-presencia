@@ -12,7 +12,6 @@ import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.util.Objects;
 
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
@@ -22,14 +21,6 @@ public record AdministrationHandlers(
         AssignScheduleCommand assignSchedule,
         AdministrationQuery query
 ) implements RouteGroup {
-
-    public AdministrationHandlers {
-        Objects.requireNonNull(registerEmployee);
-        Objects.requireNonNull(registerSchedule);
-        Objects.requireNonNull(assignSchedule);
-        Objects.requireNonNull(query);
-    }
-
     @Override
     public void addTo(RoutesConfig routes) {
         routes.post("/api/v1/employees", this::createEmployee);

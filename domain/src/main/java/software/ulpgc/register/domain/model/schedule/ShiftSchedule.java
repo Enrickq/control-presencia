@@ -11,7 +11,6 @@ public record ShiftSchedule(
         String name,
         Map<DayOfWeek, TimeSlot> weeklySlots
 ) implements Schedule {
-
     public ShiftSchedule {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException(
@@ -38,8 +37,6 @@ public record ShiftSchedule(
 
     @Override
     public List<TimeSlot> slotsOn(LocalDate date) {
-        Objects.requireNonNull(date);
-
         TimeSlot slot = weeklySlots.get(date.getDayOfWeek());
 
         return slot == null

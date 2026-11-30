@@ -12,15 +12,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public final class JsonlFile {
-
     private final Path path;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public JsonlFile(Path path) {
-        this.path = Objects.requireNonNull(path);
+        this.path = path;
     }
 
     public ObjectNode newObject() {
@@ -28,7 +26,6 @@ public final class JsonlFile {
     }
 
     public synchronized void append(ObjectNode value) {
-        Objects.requireNonNull(value);
         try {
             Files.createDirectories(path.toAbsolutePath().getParent());
             Files.writeString(path, mapper.writeValueAsString(value) + "\n", StandardCharsets.UTF_8,

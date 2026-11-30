@@ -2,14 +2,12 @@ package software.ulpgc.register.query.model;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.Objects;
 
 public record DayQuery(String employeeId, LocalDate date) {
     public DayQuery {
         if (employeeId == null || employeeId.isBlank() || employeeId.codePoints().anyMatch(Character::isISOControl))
             throw new IllegalArgumentException("Introduce un identificador de empleado válido.");
         employeeId = employeeId.strip();
-        Objects.requireNonNull(date);
     }
 
     public static DayQuery parse(String employee, String date) {

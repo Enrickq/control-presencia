@@ -12,7 +12,6 @@ public record ContinuousSchedule(
         TimeSlot slot,
         Set<DayOfWeek> workingDays
 ) implements Schedule {
-
     public ContinuousSchedule {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException(
@@ -46,8 +45,6 @@ public record ContinuousSchedule(
 
     @Override
     public List<TimeSlot> slotsOn(LocalDate date) {
-        Objects.requireNonNull(date);
-
         return workingDays.contains(date.getDayOfWeek())
                 ? List.of(slot)
                 : List.of();

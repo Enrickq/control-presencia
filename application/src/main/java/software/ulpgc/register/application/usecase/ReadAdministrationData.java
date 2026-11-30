@@ -10,7 +10,6 @@ import software.ulpgc.register.domain.model.schedule.Schedule;
 import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 public record ReadAdministrationData(
@@ -18,13 +17,6 @@ public record ReadAdministrationData(
         ScheduleRepository schedules,
         ScheduleAssignmentRepository assignments
 ) implements AdministrationQuery {
-
-    public ReadAdministrationData {
-        Objects.requireNonNull(employees);
-        Objects.requireNonNull(schedules);
-        Objects.requireNonNull(assignments);
-    }
-
     @Override
     public Optional<Employee> employeeById(String id) {
         return employees.findById(id);

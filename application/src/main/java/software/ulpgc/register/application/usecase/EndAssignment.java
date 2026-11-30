@@ -5,14 +5,8 @@ import software.ulpgc.register.application.port.out.ScheduleAssignmentRepository
 import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.time.LocalDate;
-import java.util.Objects;
 
 public record EndAssignment(ScheduleAssignmentRepository assignments) implements EndAssignmentCommand {
-
-    public EndAssignment {
-        Objects.requireNonNull(assignments);
-    }
-
     @Override
     public ScheduleAssignment execute(String employeeId, LocalDate validFrom, LocalDate newEnd) {
         ScheduleAssignment ended = assignments.findByEmployeeId(employeeId).stream()

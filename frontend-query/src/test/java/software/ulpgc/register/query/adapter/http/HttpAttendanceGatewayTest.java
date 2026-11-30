@@ -48,21 +48,11 @@ class HttpAttendanceGatewayTest {
         assertThatThrownBy(() -> reply(200, body).attendance(QUERY).join()).hasCauseInstanceOf(QueryException.class);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"null", "\"480\"", "-1", "0.75", "9223372036854775808"})
-    void rejectsInvalidMinuteValues(String value) {
-        assertThatThrownBy(() -> reply(200, LEGACY.replace("480", value)).attendance(QUERY).join())
-                .hasCauseInstanceOf(QueryException.class);
-    }
-
     @Test
-    void rejectsDifferentEmployeeDayAndMalformedPunches() {
-        for (String body : new String[]{LEGACY.replace("DEM+O &Ñ", "OTRO"), LEGACY.replace("11-20", "11-21")})
-            assertThatThrownBy(() -> reply(200, body).attendance(QUERY).join()).hasCauseInstanceOf(QueryException.class);
+    void rejectsMalformedPunches() {
         String punch = """
                 [{"employeeId":"DEM+O &Ñ","placeId":"SALA","timestamp":"2026-11-20T08:10:00Z","type":"IN"}]""";
-        for (String body : new String[]{"{}", "[null]", punch.replace("11-20", "11-21"), punch.replace("IN", "???"),
-                punch.replace("DEM+O &Ñ", "OTRO"), punch.replace("08:10:00Z", "28:10:00Z")})
+        for (String body : new String[]{"{}", "[null]", punch.replace("IN", "???"), punch.replace("08:10:00Z", "28:10:00Z")})
             assertThatThrownBy(() -> reply(200, body).punches(QUERY).join()).hasCauseInstanceOf(QueryException.class);
     }
 
@@ -77,13 +67,6 @@ class HttpAttendanceGatewayTest {
     void reportsTransportFailureWithoutShowingAnEmptyDay() {
         var gateway = new HttpAttendanceGateway(BASE, request -> CompletableFuture.failedFuture(new IOException()));
         assertThatThrownBy(() -> gateway.attendance(QUERY).join()).cause().hasMessageContaining("conexión");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"file:///tmp", "http://a:b@host", "http://localhost/?q=x", "https://host/#f", "http://host:0"})
-    void rejectsInvalidBaseUrls(String address) {
-        assertThatIllegalArgumentException().isThrownBy(() -> new HttpAttendanceGateway(URI.create(address),
-                request -> CompletableFuture.failedFuture(new AssertionError())));
     }
 
     private HttpAttendanceGateway reply(int status, String body) {

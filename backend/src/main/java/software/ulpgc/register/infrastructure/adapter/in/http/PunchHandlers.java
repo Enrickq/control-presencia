@@ -14,18 +14,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.identifier;
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
 public record PunchHandlers(RegisterPunchCommand register, TrackingEventsQuery query) implements RouteGroup {
-
-    public PunchHandlers {
-        Objects.requireNonNull(register);
-        Objects.requireNonNull(query);
-    }
-
     @Override
     public void addTo(RoutesConfig routes) {
         routes.post("/api/v1/punches", this::create);

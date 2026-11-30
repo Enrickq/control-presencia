@@ -10,7 +10,6 @@ import software.ulpgc.register.domain.model.audit.ChangeRecord;
 import software.ulpgc.register.domain.model.schedule.ScheduleAssignment;
 
 import java.time.LocalDate;
-import java.util.Objects;
 
 import static software.ulpgc.register.infrastructure.adapter.in.http.RequestFields.required;
 
@@ -19,13 +18,6 @@ public record ModificationHandlers(
         EndAssignmentCommand endAssignment,
         ChangeHistoryQuery history
 ) implements RouteGroup {
-
-    public ModificationHandlers {
-        Objects.requireNonNull(renameEmployee);
-        Objects.requireNonNull(endAssignment);
-        Objects.requireNonNull(history);
-    }
-
     @Override
     public void addTo(RoutesConfig routes) {
         routes.put("/api/v1/employees/{id}", this::rename);
