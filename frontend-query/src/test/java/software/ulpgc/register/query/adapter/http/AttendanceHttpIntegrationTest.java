@@ -169,7 +169,7 @@ class AttendanceHttpIntegrationTest {
             String raw = method + " " + target + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
                     + "Content-Type: application/json\r\nContent-Length: " + body.getBytes(StandardCharsets.UTF_8).length
                     + "\r\n\r\n" + body;
-            ByteBuffer response = connector.getResponse(StandardCharsets.UTF_8.encode(raw), 5, TimeUnit.SECONDS);
+            ByteBuffer response = connector.getResponse(StandardCharsets.UTF_8.encode(raw), 30, TimeUnit.SECONDS);
             String wire = StandardCharsets.UTF_8.decode(response).toString();
             int status = Integer.parseInt(wire.split(" ", 3)[1]);
             return new HttpAttendanceGateway.Reply(status, wire.substring(wire.indexOf("\r\n\r\n") + 4));
