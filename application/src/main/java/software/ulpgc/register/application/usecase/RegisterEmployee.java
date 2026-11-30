@@ -17,27 +17,11 @@ public record RegisterEmployee(
 
     @Override
     public Employee execute(String id, String name) {
-        if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Employee id is required"
-            );
-        }
-
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Employee name is required"
-            );
-        }
-
-        if (employees.findById(id).isPresent()) {
-            throw new IllegalStateException(
-                    "Employee already exists"
-            );
-        }
-
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("Employee id is required");
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Employee name is required");
+        if (employees.findById(id).isPresent()) throw new IllegalStateException("Employee already exists");
         Employee employee = new Employee(id, name);
         employees.save(employee);
-
         return employee;
     }
 }
