@@ -130,7 +130,8 @@ public final class QueryPanel extends JPanel implements QueryController.View {
     @Override public void indicators(DailyIndicators value) {
         summary.setText("Estado: " + statusLabel(value.status())
                 + "\nPrevistos: " + value.expectedMinutes() + " min   ·   Trabajados: " + value.workedMinutes() + " min"
-                + "\nRetraso: " + value.lateMinutes() + " min   ·   Balance: " + value.balanceMinutes() + " min");
+                + "\nRetraso: " + value.lateMinutes() + " min   ·   Salida anticipada: " + value.earlyMinutes() + " min"
+                + "\nBalance: " + value.balanceMinutes() + " min");
         incidents.setText(value.incidents().map(codes -> codes.isEmpty() ? "Sin incidencias."
                         : codes.stream().map(QueryPanel::incidentLabel).collect(Collectors.joining("\n")))
                 .orElse("Esta versión del servidor no detalla incidencias."));
@@ -153,6 +154,7 @@ public final class QueryPanel extends JPanel implements QueryController.View {
             case "INCOMPLETE_PUNCHES" -> "Secuencia de fichajes incompleta";
             case "UNSCHEDULED_WORK" -> "Trabajo en día sin jornada prevista";
             case "LATE_ARRIVAL" -> "Llegada con retraso";
+            case "EARLY_DEPARTURE" -> "Salida antes de la hora";
             default -> code;
         };
     }

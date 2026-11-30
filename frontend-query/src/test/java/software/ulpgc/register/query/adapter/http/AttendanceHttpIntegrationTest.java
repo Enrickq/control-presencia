@@ -51,9 +51,10 @@ class AttendanceHttpIntegrationTest {
         assertThat(daily.expectedMinutes()).isEqualTo(480);
         assertThat(daily.workedMinutes()).isEqualTo(465);
         assertThat(daily.lateMinutes()).isEqualTo(10);
+        assertThat(daily.earlyMinutes()).isEqualTo(5);
         assertThat(daily.balanceMinutes()).isEqualTo(-15);
         assertThat(daily.status()).isEqualTo("PRESENT");
-        assertThat(daily.incidents().orElseThrow()).containsExactly("LATE_ARRIVAL");
+        assertThat(daily.incidents().orElseThrow()).containsExactly("LATE_ARRIVAL", "EARLY_DEPARTURE");
         assertThat(gateway.punches(query).join()).containsExactly(
                 new Punch(Instant.parse("2026-11-20T08:10:00Z"), "SALA", Punch.Type.IN),
                 new Punch(Instant.parse("2026-11-20T15:55:00Z"), "SALA", Punch.Type.OUT));
@@ -134,7 +135,7 @@ class AttendanceHttpIntegrationTest {
         assertThat(history.status()).isEqualTo(200);
         assertThat(history.body()).contains("DIA", "TARDE", "2026-11-30", "2026-12-01");
         assertThat(gateway.attendance(query).join()).isEqualTo(original);
-        assertThat(original.incidents().orElseThrow()).containsExactly("LATE_ARRIVAL");
+        assertThat(original.incidents().orElseThrow()).containsExactly("LATE_ARRIVAL", "EARLY_DEPARTURE");
         assertThat(original.balanceMinutes()).isEqualTo(-15);
         var december = gateway.attendance(DayQuery.parse("DEMO", "2026-12-04")).join();
         assertThat(december.expectedMinutes()).isEqualTo(360);

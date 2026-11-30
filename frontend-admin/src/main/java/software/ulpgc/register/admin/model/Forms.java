@@ -39,7 +39,8 @@ public final class Forms {
     }
 
     public record Schedule(String type, String id, String name, Slot slot, List<Slot> slots,
-                           Set<DayOfWeek> workingDays, Map<DayOfWeek, Slot> weeklySlots, String mode) {
+                           Set<DayOfWeek> workingDays, Map<DayOfWeek, Slot> weeklySlots, String mode,
+                           String cycleStart, List<Map<DayOfWeek, Slot>> weeks) {
         public Schedule {
             id = required(id, "código de horario");
             name = required(name, "nombre del horario");
@@ -51,24 +52,37 @@ public final class Forms {
         }
 
         public static Schedule continuous(String id, String name, Slot slot, Set<DayOfWeek> days) {
-            return new Schedule("CONTINUOUS", id, name, slot, null, days(days), null, null);
+            return new Schedule("CONTINUOUS", id, name, slot, null, days(days), null, null, null, null);
         }
 
         public static Schedule split(String id, String name, List<Slot> slots, Set<DayOfWeek> days) {
             if (slots.size() < 2) throw new IllegalArgumentException("Introduce al menos dos tramos separados por comas.");
-            return new Schedule("SPLIT", id, name, null, List.copyOf(slots), days(days), null, null);
+            return new Schedule("SPLIT", id, name, null, List.copyOf(slots), days(days), null, null, null, null);
         }
 
         public static Schedule shift(String id, String name, Map<DayOfWeek, Slot> slots) {
-            return new Schedule("SHIFT", id, name, null, null, null, weekly(slots), null);
+            return new Schedule("SHIFT", id, name, null, null, null, weekly(slots), null, null, null);
         }
 
         public static Schedule onSiteDuty(String id, String name, Map<DayOfWeek, Slot> slots) {
-            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_SITE");
+            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_SITE", null, null);
         }
 
         public static Schedule onCallDuty(String id, String name, Map<DayOfWeek, Slot> slots) {
-            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_CALL");
+            return new Schedule("DUTY", id, name, null, null, null, weekly(slots), "ON_CALL", null, null);
+        }
+
+        public static Schedule rotating(String id, String name, String cycleStart, List<Map<DayOfWeek, Slot>> weeks) {
+            if (weeks.size() < 2) throw new IllegalArgumentException("Escribe al menos dos semanas separadas por «/».");
+            if (weeks.stream().allMatch(Map::isEmpty)) throw new IllegalArgumentException("Introduce el turno de al menos un día.");
+            try {
+                LocalDate start = LocalDate.parse(required(cycleStart, "inicio del ciclo"));
+                if (start.getDayOfWeek() != DayOfWeek.MONDAY) throw new IllegalArgumentException("El ciclo debe empezar en lunes.");
+                return new Schedule("ROTATING", id, name, null, null, null, null, null, start.toString(),
+                        weeks.stream().map(Map::copyOf).toList());
+            } catch (DateTimeParseException error) {
+                throw new IllegalArgumentException("Introduce el inicio del ciclo con el formato AAAA-MM-DD.", error);
+            }
         }
 
         private static Map<DayOfWeek, Slot> weekly(Map<DayOfWeek, Slot> slots) {

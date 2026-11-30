@@ -84,6 +84,23 @@ class AdminPanelTest {
         });
     }
 
+    @Test void rotatingShiftsAreReadWeekByWeekFromTheSlashSeparatedFields() throws Exception {
+        var gateway = new Gateway();
+        SwingUtilities.invokeAndWait(() -> {
+            var tabs = first(new AdminPanel(gateway), JTabbedPane.class);
+            Component form = tabs.getComponentAt(1);
+            text(form, "Código de horario").setText("ROT");
+            text(form, "Nombre del horario").setText("Enfermería");
+            first(form, JComboBox.class).setSelectedIndex(5);
+            text(form, "Inicio del ciclo (lunes, solo rotatorios)").setText("2026-11-02");
+            text(form, "lunes").setText("06:00-14:00 / 22:00-06:00");
+            button(form, "Crear horario").doClick();
+            assertThat(gateway.schedule.type()).isEqualTo("ROTATING");
+            assertThat(gateway.schedule.weeks()).hasSize(2);
+            assertThat(gateway.schedule.weeks().get(1).get(java.time.DayOfWeek.MONDAY)).isEqualTo(new Slot("22:00", "06:00"));
+        });
+    }
+
     @Test void modificationButtonsSendTheFormAndTheHistoryTabListsTheChanges() throws Exception {
         var gateway = new Gateway();
         var panel = new AdminPanel[1];
