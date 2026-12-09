@@ -43,8 +43,8 @@ Compose levanta dos contenedores: `backend` y `gateway` (NGINX). Publica `127.0.
 ### Backend sin Docker
 
 ```bash
-mvn -f backend/pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy-dependencies -DincludeScope=runtime
-java -cp "backend/target/control-presencia-backend-0.1.0-SNAPSHOT.jar;backend/target/dependency/*" software.ulpgc.register.infrastructure.configuration.ServerMain
+mvn -pl backend -am -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy-dependencies -DincludeScope=runtime
+java -cp "backend/target/control-presencia-backend.jar;backend/target/dependency/*" software.ulpgc.register.infrastructure.configuration.ServerMain
 ```
 
 En Linux o macOS el separador del classpath es `:`. Variables de entorno: `PORT` (por defecto `7070`) y `DATA_DIR` (por defecto `data/events`).
@@ -52,9 +52,9 @@ En Linux o macOS el separador del classpath es `:`. Variables de entorno: `PORT`
 ### Aplicaciones de escritorio
 
 ```bash
-java -jar frontend-register/target/control-presencia-frontend-register-0.1.0-SNAPSHOT.jar
-java -jar frontend-query/target/control-presencia-frontend-query-0.1.0-SNAPSHOT.jar
-java -jar frontend-admin/target/control-presencia-frontend-admin-0.1.0-SNAPSHOT.jar
+java -jar frontend-register/target/control-presencia-frontend-register.jar
+java -jar frontend-query/target/control-presencia-frontend-query.jar
+java -jar frontend-admin/target/control-presencia-frontend-admin.jar
 ```
 
 Las tres se conectan a `http://localhost:7070`. Otra dirección se indica como argumento o con `API_BASE_URL` (el argumento tiene prioridad). El JAR de registro necesita su carpeta `lib/` al lado.
@@ -293,7 +293,7 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta 225 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 225 pruebas con JUnit 5 y AssertJ; GitHub Actions las repite en cada push (`.github/workflows/verify.yml`):
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).

@@ -16,7 +16,7 @@ public final class FrontendMain {
 
     public static void main(String[] args) {
         if (args.length == 1 && "--help".equals(args[0])) {
-            System.out.println("Uso: java -jar control-presencia-frontend-register-0.1.0-SNAPSHOT.jar [URL_BASE]");
+            System.out.println("Uso: java -jar control-presencia-frontend-register.jar [URL_BASE]");
             System.out.println("URL_BASE prevalece sobre API_BASE_URL. Valor predeterminado: http://localhost:7070");
             return;
         }
