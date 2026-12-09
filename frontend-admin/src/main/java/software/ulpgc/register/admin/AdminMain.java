@@ -31,7 +31,7 @@ public final class AdminMain {
 
     private static boolean validArguments(String[] args) {
         if (args.length == 1 && "--help".equals(args[0])) {
-            System.out.println("Uso: java -jar control-presencia-frontend-admin-0.1.0-SNAPSHOT.jar [URL_BASE]");
+            System.out.println("Uso: java -jar control-presencia-frontend-admin.jar [URL_BASE]");
             System.out.println("La URL indicada prevalece sobre API_BASE_URL. Valor por defecto: http://localhost:7070");
             return false;
         }
