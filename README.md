@@ -65,6 +65,8 @@ El backend arranca vacío. El recorrido mínimo es: en **Administración** crear
 
 ## 4. Arquitectura del sistema
 
+La documentación completa de la arquitectura, con el diagrama de sistema, los módulos hexagonales, la Abstract Factory de la persistencia y el modelo UML con cardinalidades, está en [`docs/arquitectura.pdf`](docs/arquitectura.pdf).
+
 ```text
  ┌───────────────────┐  ┌───────────────────┐  ┌───────────────────┐
  │ frontend-register │  │  frontend-query   │  │  frontend-admin   │   Swing + HttpClient.sendAsync
