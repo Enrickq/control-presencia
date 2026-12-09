@@ -33,11 +33,12 @@ Compila los seis módulos, ejecuta todas las pruebas y genera los JAR.
 
 ```bash
 docker compose up -d --build
-curl http://localhost:7070/api/v1/health        # {"status":"UP"}
+curl http://localhost:7070/api/v1/health        # {"status":"UP"}, directo al backend
+curl -i http://localhost:8080/api/v1/health     # el mismo servicio a través de NGINX (cabecera X-Api-Version: v1)
 docker compose down                              # conserva el volumen de datos
 ```
 
-Compose publica el puerto `127.0.0.1:7070` y guarda los datos en el volumen `presence-data` (`DATA_DIR=/data/events`). `docker compose down -v` borra el volumen y, con él, los datos.
+Compose levanta dos contenedores: `backend` y `gateway` (NGINX). Publica `127.0.0.1:7070` (backend) y `127.0.0.1:8080` (gateway), y guarda los datos en el volumen `presence-data` (`DATA_DIR=/data/events`). `docker compose down -v` borra el volumen y, con él, los datos.
 
 ### Backend sin Docker
 
@@ -82,6 +83,12 @@ El backend arranca vacío. El recorrido mínimo es: en **Administración** crear
                                   ▼
                  data/events: *.log (fichajes) y *.jsonl (administración)
 ```
+
+### API gateway y versionado con NGINX
+
+`infra/nginx.conf` hace de puerta de entrada: todo lo que llega a `/api/v1/` se reenvía al `upstream presence_api_v1` (el contenedor `backend`) y cualquier otra ruta devuelve 404. Los escritorios pueden usar el gateway pasando `http://localhost:8080` como argumento.
+
+El número de versión va en la ruta para que puedan convivir dos versiones de la API. Si mañana hubiera una v2 incompatible, se desplegaría como otro contenedor y bastaría con añadir en NGINX otro `upstream` y otra `location /api/v2/`. Los clientes antiguos seguirían en `/api/v1/` sin que el servicio nuevo tenga que mantener la compatibilidad hacia atrás. Con varias réplicas de una versión, el mismo `upstream` reparte la carga entre ellas.
 
 Cada escritorio es un proceso independiente que solo conoce el contrato HTTP. Ninguno depende del código del backend. Cada uno tiene su propia mini arquitectura hexagonal: `model`, `port` (el gateway), `application` (controlador), `adapter/swing` y `adapter/http`, con un `Main` que hace de raíz de composición. Las vistas Swing no heredan de `JPanel`: guardan su panel y lo entregan con `component()` (composición sobre herencia). Solo las excepciones heredan de `RuntimeException`, porque Java lo exige.
 
