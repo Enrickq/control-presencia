@@ -2,6 +2,8 @@
 
 Sistema de control de presencia para registrar entradas y salidas de empleados, definir y asignar horarios laborales y calcular indicadores diarios de asistencia. Está formado por un backend HTTP y tres aplicaciones de escritorio independientes: **Registro**, **Consulta** y **Administración**.
 
+La rama evaluable es `main`.
+
 ## 1. Objetivo
 
 - Registrar fichajes de entrada y salida con la marca temporal del servidor y conservar el histórico.
@@ -282,6 +284,7 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 **Registro:**
 
 ![Entrada](docs/capturas/01-registro-entrada.png)
+![Estado actual](docs/capturas/01b-registro-estado-actual.png)
 ![Salida](docs/capturas/02-registro-salida.png)
 
 **Consulta:**
