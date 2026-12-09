@@ -40,7 +40,7 @@ public final class QueryMain {
 
     private static boolean validArguments(String[] args) {
         if (args.length == 1 && "--help".equals(args[0])) {
-            System.out.println("Uso: java -jar control-presencia-frontend-query-0.1.0-SNAPSHOT.jar [URL_BASE]");
+            System.out.println("Uso: java -jar control-presencia-frontend-query.jar [URL_BASE]");
             System.out.println("La URL indicada prevalece sobre API_BASE_URL. Por defecto se usa http://localhost:7070.");
             return false;
         }

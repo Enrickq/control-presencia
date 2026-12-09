@@ -1,4 +1,3 @@
-
 FROM maven:3.10-eclipse-temurin-27 AS build
 
 WORKDIR /workspace
@@ -25,7 +24,7 @@ FROM eclipse-temurin:27-jre-ubi10-minimal
 WORKDIR /app
 
 COPY --from=build \
-    /workspace/backend/target/control-presencia-backend-0.1.0-SNAPSHOT.jar \
+    /workspace/backend/target/control-presencia-backend.jar \
     /app/app.jar
 
 COPY --from=build \
