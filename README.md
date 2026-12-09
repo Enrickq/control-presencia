@@ -33,11 +33,12 @@ Compila los seis módulos, ejecuta todas las pruebas y genera los JAR.
 
 ```bash
 docker compose up -d --build
-curl http://localhost:7070/api/v1/health        # {"status":"UP"}
+curl http://localhost:7070/api/v1/health        # {"status":"UP"}, directo al backend
+curl -i http://localhost:8080/api/v1/health     # el mismo servicio a través de NGINX (cabecera X-Api-Version: v1)
 docker compose down                              # conserva el volumen de datos
 ```
 
-Compose publica el puerto `127.0.0.1:7070` y guarda los datos en el volumen `presence-data` (`DATA_DIR=/data/events`). `docker compose down -v` borra el volumen y, con él, los datos.
+Compose levanta dos contenedores: `backend` y `gateway` (NGINX). Publica `127.0.0.1:7070` (backend) y `127.0.0.1:8080` (gateway), y guarda los datos en el volumen `presence-data` (`DATA_DIR=/data/events`). `docker compose down -v` borra el volumen y, con él, los datos.
 
 ### Backend sin Docker
 
@@ -64,6 +65,8 @@ El backend arranca vacío. El recorrido mínimo es: en **Administración** crear
 
 ## 4. Arquitectura del sistema
 
+La documentación completa de la arquitectura, con el diagrama de sistema, los módulos hexagonales, la Abstract Factory de la persistencia y el modelo UML con cardinalidades, está en [`docs/arquitectura.pdf`](docs/arquitectura.pdf).
+
 ```text
  ┌───────────────────┐  ┌───────────────────┐  ┌───────────────────┐
  │ frontend-register │  │  frontend-query   │  │  frontend-admin   │   Swing + HttpClient.sendAsync
@@ -83,6 +86,12 @@ El backend arranca vacío. El recorrido mínimo es: en **Administración** crear
                  data/events: *.log (fichajes) y *.jsonl (administración)
 ```
 
+### API gateway y versionado con NGINX
+
+`infra/nginx.conf` hace de puerta de entrada: todo lo que llega a `/api/v1/` se reenvía al `upstream presence_api_v1` (el contenedor `backend`) y cualquier otra ruta devuelve 404. Los escritorios pueden usar el gateway pasando `http://localhost:8080` como argumento.
+
+El número de versión va en la ruta para que puedan convivir dos versiones de la API. Si mañana hubiera una v2 incompatible, se desplegaría como otro contenedor y bastaría con añadir en NGINX otro `upstream` y otra `location /api/v2/`. Los clientes antiguos seguirían en `/api/v1/` sin que el servicio nuevo tenga que mantener la compatibilidad hacia atrás. Con varias réplicas de una versión, el mismo `upstream` reparte la carga entre ellas.
+
 Cada escritorio es un proceso independiente que solo conoce el contrato HTTP. Ninguno depende del código del backend. Cada uno tiene su propia mini arquitectura hexagonal: `model`, `port` (el gateway), `application` (controlador), `adapter/swing` y `adapter/http`, con un `Main` que hace de raíz de composición. Las vistas Swing no heredan de `JPanel`: guardan su panel y lo entregan con `component()` (composición sobre herencia). Solo las excepciones heredan de `RuntimeException`, porque Java lo exige.
 
 ## 5. Arquitectura del backend
@@ -98,16 +107,17 @@ Arquitectura hexagonal en módulos Maven. Las dependencias apuntan siempre hacia
 | | `domain.model.audit` | `ChangeRecord`, `ChangeSubject`, `ChangeType` |
 | | `domain.rule` | `PunchSequence` (orden de fichajes), `WorkDay` (jornada trabajada), `WorkPeriod` |
 | `application` | `application.port.in` | Un puerto por operación: `RegisterPunchCommand`, `DailyAttendanceQuery`, `RegisterHolidayCommand`, `RenameEmployeeCommand`, `EndAssignmentCommand`, `ChangeHistoryQuery`… |
-| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository`, `ChangeLog` |
+| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository`, `ChangeLog` y `Repositories`, la fábrica abstracta que los agrupa |
 | | `application.usecase` | `RegisterTrackingEvent`, `GetDailyAttendance`, `CalculateDailyAttendance`, `ResolveDailySchedule`, `AssignScheduleToEmployee`, `RegisterHoliday`, `RenameEmployee`, `EndAssignment`, `ListChanges`… |
 | | `application.usecase.audit` | `ChangeRecorder` y los decoradores `Audited*` que apuntan cada alta o cambio en el historial |
 | `backend` | `infrastructure.adapter.in.http` | `ApiServer`, la interfaz `RouteGroup` y un grupo de rutas por tema (`PunchHandlers`, `AdministrationHandlers`, `ModificationHandlers`, `HolidayHandlers`, `AttendanceHandlers`), `HttpErrors`, DTO y `ScheduleMapper` |
 | | `infrastructure.adapter.out.persistence` | `FileEventStore`, `JsonlFile`, `ScheduleJsonCodec`, `File*Repository`, `FileChangeLog` |
-| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores; `FileRepositories` agrupa los repositorios de fichero |
+| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores; `FileRepositories` es la familia de repositorios de fichero |
 
 Decisiones principales:
 
 - **Inyección por constructor.** `ServerMain.createServer` crea los repositorios, los inyecta en los casos de uso y estos en los manejadores HTTP. El núcleo solo ve interfaces.
+- **Abstract Factory para la persistencia.** `Repositories` es una interfaz con un método de creación por repositorio (`events()`, `employees()`, `schedules()`…). `FileRepositories` implementa la familia en ficheros y `ServerMain.createServer(Repositories)` solo conoce la interfaz. Cambiar de persistencia es pasar otra familia: `ServerMainRepositoriesTest` levanta el servidor con `InMemoryRepositories` sin tocar casos de uso ni rutas.
 - **Núcleo confiado.** Las reglas del dominio lanzan `IllegalArgumentException` o `IllegalStateException` y `HttpErrors` las traduce a 400 y 409 en un único sitio.
 - **Inmutabilidad.** El modelo son `record`. Los fichajes se añaden y nunca se sobrescriben, así se conserva la trazabilidad.
 - **Enumerados en vez de booleanos.** `TrackingType` (`IN`/`OUT`), `DutyMode` (`ON_SITE`/`ON_CALL`), `AttendanceStatus`.
@@ -283,12 +293,12 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta 224 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 225 pruebas con JUnit 5 y AssertJ:
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).
 - **Persistencia:** escritura y relectura con instancias nuevas de cada repositorio, incluida la última versión tras una modificación (`FileModificationsTest`).
-- **HTTP de extremo a extremo:** se levanta Javalin sobre un directorio temporal (`PunchIntegrationTest`, `AdministrationIntegrationTest`, `AttendanceHttpIntegrationTest`).
+- **HTTP de extremo a extremo:** se levanta Javalin sobre un directorio temporal (`PunchIntegrationTest`, `AdministrationIntegrationTest`, `AttendanceHttpIntegrationTest`) y sobre repositorios en memoria (`ServerMainRepositoriesTest`).
 - **Escritorios:** controladores con gateways falsos, y paneles Swing comprobados en el hilo de eventos (`AdminPanelTest`).
 
 Comprobación manual: con Docker Compose se registró un empleado, un horario y una asignación, se ficharon una entrada y una salida, se reinició el contenedor y los datos seguían disponibles en Consulta. Las capturas de `docs/capturas` proceden de los escritorios conectados a un backend real.

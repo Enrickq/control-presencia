@@ -1,5 +1,6 @@
 package software.ulpgc.register.infrastructure.configuration;
 
+import software.ulpgc.register.application.port.out.Repositories;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileChangeLog;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEmployeeRepository;
 import software.ulpgc.register.infrastructure.adapter.out.persistence.FileEventStore;
@@ -16,7 +17,7 @@ record FileRepositories(
         FileScheduleAssignmentRepository assignments,
         FileHolidayRepository holidays,
         FileChangeLog changes
-) {
+) implements Repositories {
 
     static FileRepositories in(Path directory) {
         return new FileRepositories(

@@ -1,6 +1,7 @@
 package software.ulpgc.register.infrastructure.configuration;
 
 import io.javalin.Javalin;
+import software.ulpgc.register.application.port.out.Repositories;
 import software.ulpgc.register.application.usecase.AssignScheduleToEmployee;
 import software.ulpgc.register.application.usecase.CalculateDailyAttendance;
 import software.ulpgc.register.application.usecase.EndAssignment;
@@ -45,7 +46,10 @@ public final class ServerMain {
     }
 
     public static Javalin createServer(Path dataDirectory) {
-        FileRepositories data = FileRepositories.in(dataDirectory);
+        return createServer(FileRepositories.in(dataDirectory));
+    }
+
+    public static Javalin createServer(Repositories data) {
         ChangeRecorder recorder = new ChangeRecorder(data.changes(), Clock.systemUTC());
         return ApiServer.create(List.of(
                 punches(data),
@@ -55,13 +59,13 @@ public final class ServerMain {
                 attendance(data)));
     }
 
-    private static PunchHandlers punches(FileRepositories data) {
+    private static PunchHandlers punches(Repositories data) {
         return new PunchHandlers(
                 new RegisterTrackingEvent(data.events(), data.employees()),
                 new ListTrackingEvents(data.events()));
     }
 
-    private static AdministrationHandlers administration(FileRepositories data, ChangeRecorder recorder) {
+    private static AdministrationHandlers administration(Repositories data, ChangeRecorder recorder) {
         return new AdministrationHandlers(
                 new AuditedRegisterEmployee(new RegisterEmployee(data.employees()), recorder),
                 new AuditedRegisterSchedule(new RegisterSchedule(data.schedules()), recorder),
@@ -70,27 +74,27 @@ public final class ServerMain {
                 query(data));
     }
 
-    private static ModificationHandlers modifications(FileRepositories data, ChangeRecorder recorder) {
+    private static ModificationHandlers modifications(Repositories data, ChangeRecorder recorder) {
         return new ModificationHandlers(
                 new AuditedRenameEmployee(new RenameEmployee(data.employees()), query(data), recorder),
                 new AuditedEndAssignment(new EndAssignment(data.assignments()), query(data), recorder),
                 new ListChanges(data.changes()));
     }
 
-    private static HolidayHandlers holidays(FileRepositories data, ChangeRecorder recorder) {
+    private static HolidayHandlers holidays(Repositories data, ChangeRecorder recorder) {
         return new HolidayHandlers(
                 new AuditedRegisterHoliday(new RegisterHoliday(data.holidays()), recorder),
                 new ListHolidays(data.holidays()));
     }
 
-    private static AttendanceHandlers attendance(FileRepositories data) {
+    private static AttendanceHandlers attendance(Repositories data) {
         return new AttendanceHandlers(new GetDailyAttendance(
                 data.employees(),
                 new ResolveDailySchedule(data.assignments(), data.schedules(), data.holidays()),
                 new CalculateDailyAttendance(data.events())));
     }
 
-    private static ReadAdministrationData query(FileRepositories data) {
+    private static ReadAdministrationData query(Repositories data) {
         return new ReadAdministrationData(data.employees(), data.schedules(), data.assignments());
     }
 }
