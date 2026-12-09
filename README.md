@@ -98,16 +98,17 @@ Arquitectura hexagonal en módulos Maven. Las dependencias apuntan siempre hacia
 | | `domain.model.audit` | `ChangeRecord`, `ChangeSubject`, `ChangeType` |
 | | `domain.rule` | `PunchSequence` (orden de fichajes), `WorkDay` (jornada trabajada), `WorkPeriod` |
 | `application` | `application.port.in` | Un puerto por operación: `RegisterPunchCommand`, `DailyAttendanceQuery`, `RegisterHolidayCommand`, `RenameEmployeeCommand`, `EndAssignmentCommand`, `ChangeHistoryQuery`… |
-| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository`, `ChangeLog` |
+| | `application.port.out` | `EventStore`, `EmployeeRepository`, `ScheduleRepository`, `ScheduleAssignmentRepository`, `HolidayRepository`, `ChangeLog` y `Repositories`, la fábrica abstracta que los agrupa |
 | | `application.usecase` | `RegisterTrackingEvent`, `GetDailyAttendance`, `CalculateDailyAttendance`, `ResolveDailySchedule`, `AssignScheduleToEmployee`, `RegisterHoliday`, `RenameEmployee`, `EndAssignment`, `ListChanges`… |
 | | `application.usecase.audit` | `ChangeRecorder` y los decoradores `Audited*` que apuntan cada alta o cambio en el historial |
 | `backend` | `infrastructure.adapter.in.http` | `ApiServer`, la interfaz `RouteGroup` y un grupo de rutas por tema (`PunchHandlers`, `AdministrationHandlers`, `ModificationHandlers`, `HolidayHandlers`, `AttendanceHandlers`), `HttpErrors`, DTO y `ScheduleMapper` |
 | | `infrastructure.adapter.out.persistence` | `FileEventStore`, `JsonlFile`, `ScheduleJsonCodec`, `File*Repository`, `FileChangeLog` |
-| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores; `FileRepositories` agrupa los repositorios de fichero |
+| | `infrastructure.configuration` | `ServerMain`: raíz de composición, único lugar con `new` de adaptadores; `FileRepositories` es la familia de repositorios de fichero |
 
 Decisiones principales:
 
 - **Inyección por constructor.** `ServerMain.createServer` crea los repositorios, los inyecta en los casos de uso y estos en los manejadores HTTP. El núcleo solo ve interfaces.
+- **Abstract Factory para la persistencia.** `Repositories` es una interfaz con un método de creación por repositorio (`events()`, `employees()`, `schedules()`…). `FileRepositories` implementa la familia en ficheros y `ServerMain.createServer(Repositories)` solo conoce la interfaz. Cambiar de persistencia es pasar otra familia: `ServerMainRepositoriesTest` levanta el servidor con `InMemoryRepositories` sin tocar casos de uso ni rutas.
 - **Núcleo confiado.** Las reglas del dominio lanzan `IllegalArgumentException` o `IllegalStateException` y `HttpErrors` las traduce a 400 y 409 en un único sitio.
 - **Inmutabilidad.** El modelo son `record`. Los fichajes se añaden y nunca se sobrescriben, así se conserva la trazabilidad.
 - **Enumerados en vez de booleanos.** `TrackingType` (`IN`/`OUT`), `DutyMode` (`ON_SITE`/`ON_CALL`), `AttendanceStatus`.
@@ -283,12 +284,12 @@ Además, un turno nocturno cuenta entero en el día de la entrada, y la tabla de
 
 ## 12. Verificación
 
-`mvn clean verify` ejecuta 224 pruebas con JUnit 5 y AssertJ:
+`mvn clean verify` ejecuta 225 pruebas con JUnit 5 y AssertJ:
 
 - **Dominio:** tipos de horario, turnos nocturnos, guardias, festivos (`HolidayAwareScheduleTest`), secuencia de fichajes (`PunchSequenceTest`) y jornada trabajada (`WorkDayTest`).
 - **Casos de uso:** con dobles en memoria de los puertos de salida (`GetDailyAttendanceTest`, `RegisterTrackingEventTest`…).
 - **Persistencia:** escritura y relectura con instancias nuevas de cada repositorio, incluida la última versión tras una modificación (`FileModificationsTest`).
-- **HTTP de extremo a extremo:** se levanta Javalin sobre un directorio temporal (`PunchIntegrationTest`, `AdministrationIntegrationTest`, `AttendanceHttpIntegrationTest`).
+- **HTTP de extremo a extremo:** se levanta Javalin sobre un directorio temporal (`PunchIntegrationTest`, `AdministrationIntegrationTest`, `AttendanceHttpIntegrationTest`) y sobre repositorios en memoria (`ServerMainRepositoriesTest`).
 - **Escritorios:** controladores con gateways falsos, y paneles Swing comprobados en el hilo de eventos (`AdminPanelTest`).
 
 Comprobación manual: con Docker Compose se registró un empleado, un horario y una asignación, se ficharon una entrada y una salida, se reinició el contenedor y los datos seguían disponibles en Consulta. Las capturas de `docs/capturas` proceden de los escritorios conectados a un backend real.
